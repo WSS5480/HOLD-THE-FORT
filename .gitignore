@@ -1,4 +1,4 @@
 dist/
-*.png
+/*.png
 snd/*.wav
 node_modules

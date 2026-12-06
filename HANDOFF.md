@@ -18,8 +18,11 @@ Same rules as Rio Showdown's HANDOFF.md (repo WSS5480/RIO-SHOWDOWN): phone-lengt
 - `art/` — painted art from Steve's Canva (boat, wall tile, land, plus the cannon and tower from Rio Showdown). `snd/` + `voice.py` — Bella's lines (Kokoro `af_bella`).
 - `shot.js` — Playwright run at phone size; look at the screenshots before showing Steve.
 
+## Hosting
+Repo WSS5480/HOLD-THE-FORT, Render static site in MY APPS (build `node build.js`, publish `dist`). `pwa/` holds the home-screen icon, manifest and offline cache; bump `V` in `pwa/sw.js` every build.
+
 ## Not built yet
-Two-player (fort against fort), landing parties from the boats, more maps, a real hosted link (Render is at its 25-service limit), accounts, a leaderboard.
+Two-player (fort against fort), landing parties from the boats, more maps, accounts, a leaderboard.
 
 ## Change log
 - Dec 5 2026 — Build 1: engine, tests, phone screens, art, voice.

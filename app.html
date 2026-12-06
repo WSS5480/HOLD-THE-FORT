@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Hold the Fort</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1a0f08">
 <style>
 :root{--gold:#f0c35a;--ink:#f6ead2;--mut:#c9b28c}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
@@ -360,6 +366,7 @@ $('quit').onclick = function(){ if (S && !S.over) { S.over = true; S.phase = 'ov
 $('mute').onclick = function(){ muted = !muted; store.set('mute', muted); $('mute').textContent = muted ? '🔇' : '🔊'; }; $('mute').textContent = muted ? '🔇' : '🔊';
 $('bRec').onclick = function(){ var L = $('recL'); L.innerHTML = runs.length ? '' : '<div class="sub" style="font-size:14px">No runs yet. Go hold the fort.</div>'; runs.forEach(function(r, i){ var d = new Date(r.t); L.innerHTML += '<div class="stat"><span>' + (i + 1) + '. ' + d.toLocaleDateString() + ' · ' + r.r + ' rounds · ' + r.sunk + ' boats</span><b>' + r.score.toLocaleString() + '</b></div>'; }); $('ovRec').classList.add('on'); };
 $('recOk').onclick = function(){ $('ovRec').classList.remove('on'); };
+if ('serviceWorker' in navigator && /onrender\.com$|^localhost$/.test(location.hostname)) { try { navigator.serviceWorker.register('sw.js'); } catch (e) {} }
 paintHome();
 window.__fort = { state:function(){ return S; }, start:start };
 })();
