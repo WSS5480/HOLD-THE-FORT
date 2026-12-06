@@ -1,0 +1,4 @@
+dist/
+*.png
+snd/*.wav
+node_modules
