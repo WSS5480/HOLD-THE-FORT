@@ -397,7 +397,7 @@
         break;
       case 'phase':
         if (title) break;
-        if (e.p === 'cannons') { this.banner(s.round === 1 ? 'PLACE CANNONS' : 'ROUND ' + s.round, '#ffe9b0'); if (s.round > 1) this.time.delayedCall(500, function () { sc.banner(s.cannonsLeft ? 'PLACE ' + s.cannonsLeft + ' CANNON' + (s.cannonsLeft === 1 ? '' : 'S') : 'NO ROOM FOR MORE CANNONS', '#ffe9b0'); }); this.say('cannons', 0); }
+        if (e.p === 'cannons') { /* one written instruction only: the HUD label + hint say what to do; the banner just names the round */ if (s.round > 1) this.banner(s.cannonsLeft ? 'ROUND ' + s.round : 'NO ROOM FOR MORE CANNONS', '#ffe9b0'); this.say('cannons', 6); }
         if (e.p === 'battle') { this.banner('BATTLE!', '#ff8a4a', true); SFX.play('alarm'); this.say('battle', 0); buzz([30, 30, 30]); }
         if (e.p === 'repair') {
           this.banner('REBUILD!', '#9fe0ff', true); this.say('repair', 0); this.hurried = false;

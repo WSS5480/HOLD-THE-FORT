@@ -379,7 +379,7 @@
     this.closeOv(); this.autoOn = !!this.QS.has('auto'); this.paused = false;
     this.seed = +(this.QS.get('seed') || 0) || ((Date.now() % 100000) + 1);
     this.newGame(this.seed); this.mode = 'play'; this.shownScore = 0; this.banners = [];
-    this.time.delayedCall(250, function () { sc.banner('PICK YOUR FORT', '#ffd24a', true); });
+    /* no centre banner here: the HUD already says PICK YOUR FORT and the hint says how */
   };
   W.pause = function () {
     if (this.mode !== 'play' || this.ov) return;
