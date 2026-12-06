@@ -19,6 +19,7 @@ Same rules as Rio Showdown's HANDOFF.md (repo WSS5480/RIO-SHOWDOWN): phone-lengt
 - `shot.js` — Playwright run at phone size; look at the screenshots before showing Steve.
 
 ## Hosting
+Live at https://rio-showdown.onrender.com/fort — served from the Rio Showdown site because Render is at its 25-service limit. To update: `node build.js` here, copy `dist/*` into `fort_site/` in the RIO-SHOWDOWN repo, push that repo. When a slot is free, create the static site below and remove `fort_site/` from Rio Showdown.
 Repo WSS5480/HOLD-THE-FORT, Render static site in MY APPS (build `node build.js`, publish `dist`). `pwa/` holds the home-screen icon, manifest and offline cache; bump `V` in `pwa/sw.js` every build.
 
 ## Not built yet
