@@ -8,6 +8,8 @@
   var COLS = 14, ROWS = 20, WATER = 4; // rows 0..3 are river
   var FORTS = [{ c: 2, r: 8 }, { c: 10, r: 7 }, { c: 6, r: 15 }];
   var T = { cannons: 12, battle: 18, repair: 24 };
+  // landing rafts (from round 3): drift down the river to a telegraphed spot on the bank and land raiders who knock out wall blocks
+  var RAFT = { from: 3, vy: 0.42, crew: 2, walk: 0.9, dig: 3.0, reach: 0.8, pts: 50, raiderPts: 25 };
   // pieces as lists of [dc, dr]
   var PIECES = [
     [[0, 0]], [[0, 0], [1, 0]], [[0, 0], [1, 0], [2, 0]], [[0, 0], [1, 0], [0, 1]],
@@ -22,7 +24,11 @@
   function newGame(seed) {
     var s = { R: rng(seed || 1), phase: 'pick', round: 1, t: 0, left: 0, walls: new Uint8Array(COLS * ROWS), terr: new Uint8Array(COLS * ROWS),
       fortAt: new Int8Array(COLS * ROWS).fill(-1), forts: FORTS.map(function (f) { return { c: f.c, r: f.r, alive: false }; }),
-      cannons: [], cannonsLeft: 0, ships: [], shots: [], nid: 1, piece: null, next: null, score: 0, sunk: 0, over: false, home: -1 };
+      cannons: [], cannonsLeft: 0, ships: [], shots: [], nid: 1, piece: null, next: null, score: 0, sunk: 0, over: false, home: -1,
+      rafts: [], raiders: [], breached: [false, false, false],
+      // score breakdown for the HUD: totals and one row per round (rules do not read these)
+      stats: { boats: 0, boatPts: 0, rafts: 0, raiders: 0, raidPts: 0, area: 0, areaPts: 0, forts: 0, fortPts: 0 },
+      rounds: [], rs: { boats: 0, raiders: 0, rafts: 0, pts: 0 } };
     s.forts.forEach(function (f, i) { for (var dc = 0; dc < 2; dc++) for (var dr = 0; dr < 2; dr++) s.fortAt[idx(f.c + dc, f.r + dr)] = i; });
     return s;
   }
@@ -45,22 +51,39 @@
     for (i = 0; i < COLS * ROWS; i++) { s.terr[i] = (!seen[i] && !s.walls[i]) ? 1 : 0; n += s.terr[i]; }
     s.forts.forEach(function (f) { f.alive = !!(s.terr[idx(f.c, f.r)] && s.terr[idx(f.c + 1, f.r)] && s.terr[idx(f.c, f.r + 1)] && s.terr[idx(f.c + 1, f.r + 1)]); });
     s.cannons.forEach(function (k) { k.live = !!s.terr[idx(k.c, k.r)]; });
-    s.area = n;
+    s.area = n; s.breached = [false, false, false];
     return n;
+  }
+  // which forts would be closed in right now (no state change): used to report a breach the moment a wall falls
+  function enclosedForts(s) {
+    var keep = s.terr, keepA = s.area, keepF = s.forts.map(function (f) { return f.alive; }), keepK = s.cannons.map(function (k) { return k.live; }), keepB = s.breached;
+    s.terr = new Uint8Array(COLS * ROWS); territory(s);
+    var out = s.forts.map(function (f) { return f.alive; });
+    s.terr = keep; s.area = keepA; s.breached = keepB; s.forts.forEach(function (f, i) { f.alive = keepF[i]; }); s.cannons.forEach(function (k, i) { k.live = keepK[i]; });
+    return out;
+  }
+  function knockWall(s, c, r, ev, by) {
+    var wi = idx(c, r); if (!s.walls[wi]) return false;
+    s.walls[wi] = 0;
+    var now = enclosedForts(s), br = [];
+    s.forts.forEach(function (f, i) { if (f.alive && !now[i] && !s.breached[i]) { s.breached[i] = true; br.push(i); } });
+    ev.push({ e: 'wall', x: c + 0.5, y: r + 0.5, c: c, r: r, by: by, breach: br });
+    return true;
   }
   function fortsAlive(s) { return s.forts.filter(function (f) { return f.alive; }).length; }
 
-  function pickHome(s, i) {
+  function pickHome(s, i, ev) {
     if (s.phase !== 'pick' || !s.forts[i]) return false;
-    var f = s.forts[i]; s.home = i;
+    var f = s.forts[i], built = []; s.home = i;
     for (var c = f.c - 2; c <= f.c + 3; c++) for (var r = f.r - 2; r <= f.r + 3; r++) {
-      if (c === f.c - 2 || c === f.c + 3 || r === f.r - 2 || r === f.r + 3) s.walls[idx(c, r)] = 1;
+      if (c === f.c - 2 || c === f.c + 3 || r === f.r - 2 || r === f.r + 3) { s.walls[idx(c, r)] = 1; built.push([c, r]); }
     }
     territory(s);
     startCannons(s);
+    if (ev) { ev.push({ e: 'pick', i: i, walls: built }); ev.push({ e: 'phase', p: 'cannons' }); }
     return true;
   }
-  function startCannons(s) { s.phase = 'cannons'; s.left = T.cannons; s.cannonsLeft = s.round === 1 ? 3 : 1 + fortsAlive(s); }
+  function startCannons(s) { s.phase = 'cannons'; s.left = T.cannons; s.cannonsLeft = s.round === 1 ? 3 : 1 + fortsAlive(s); s.rs = { boats: 0, raiders: 0, rafts: 0, pts: 0 }; }
   function canCannon(s, c, r) {
     if (!inLand(c, r)) return false;
     var i = idx(c, r);
@@ -68,10 +91,12 @@
     for (var k = 0; k < s.cannons.length; k++) if (s.cannons[k].c === c && s.cannons[k].r === r) return false;
     return true;
   }
-  function placeCannon(s, c, r) {
+  function placeCannon(s, c, r, ev) {
     if (s.phase !== 'cannons' || s.cannonsLeft <= 0 || !canCannon(s, c, r)) return false;
-    s.cannons.push({ id: s.nid++, c: c, r: r, cd: 0, live: true, ang: -Math.PI / 2 });
+    var k = { id: s.nid++, c: c, r: r, cd: 0, live: true, ang: -Math.PI / 2 };
+    s.cannons.push(k);
     s.cannonsLeft--;
+    if (ev) ev.push({ e: 'cannon', id: k.id, c: c, r: r, left: s.cannonsLeft });
     if (s.cannonsLeft === 0) s.left = Math.min(s.left, 1.2);
     return true;
   }
@@ -82,18 +107,49 @@
     var want = Math.min(7, 2 + s.round), hp = 2 + Math.floor((s.round - 1) / 3);
     while (s.ships.length < want) {
       var left = s.R() < 0.5;
-      s.ships.push({ id: s.nid++, x: left ? -1.5 - s.R() * 3 : COLS + 1.5 + s.R() * 3, y: 0.7 + s.R() * 2.3, vx: (left ? 1 : -1) * (0.55 + s.R() * 0.5 + s.round * 0.03), hp: hp, max: hp, cd: 2 + s.R() * 3, sink: 0 });
+      s.ships.push({ id: s.nid++, x: left ? -1.5 - s.R() * 3 : COLS + 1.5 + s.R() * 3, y: 0.7 + s.R() * 2.3, vx: (left ? 1 : -1) * (0.55 + s.R() * 0.5 + s.round * 0.03), hp: hp, max: hp, cd: 2 + s.R() * 3, sink: 0, type: hp >= 3 ? 'boat2' : 'boat1' });
     }
+    s.rafts = []; s.raiders = [];
+    if (s.round >= RAFT.from) {
+      // landing spots are chosen now and shown for the whole approach (fair warning); they aim near your walls
+      var n = Math.min(3, 1 + Math.floor((s.round - RAFT.from) / 2)), home = s.forts[s.home] || s.forts[0], used = {};
+      for (var k = 0; k < n; k++) {
+        var lc = 0, tries = 0;
+        do { lc = Math.max(1, Math.min(COLS - 2, Math.round(home.c + 0.5 + (s.R() - 0.5) * 9))); } while (used[lc] && tries++ < 8);
+        used[lc] = used[lc - 1] = used[lc + 1] = 1;
+        s.rafts.push({ id: s.nid++, c: lc, x: lc + 0.5, y: -0.9, vy: RAFT.vy + s.R() * 0.08, delay: 1.5 + k * 3 + s.R() * 2, hp: 1, sink: 0 });
+      }
+    }
+  }
+  function startBattleEv(s, ev) {
+    startBattle(s); ev.push({ e: 'phase', p: 'battle' });
+    s.rafts.forEach(function (rf) { ev.push({ e: 'raft', id: rf.id, c: rf.c, x: rf.x, y: WATER, at: rf.delay + (WATER - 0.35 - rf.y) / rf.vy }); });
+  }
+  // where to aim to hit a moving target: nearest loaded cannon (as fire() picks it) and the point the target will be at
+  // when the shell lands (ships bounce off the banks, rafts drift down). Pure, no state change.
+  function lead(s, t) {
+    var px = t.x, py = t.y, k = null;
+    for (var it = 0; it < 3; it++) {
+      var best = null, bd = 1e9;
+      s.cannons.forEach(function (q) { if (!q.live || q.cd > 0) return; var d = Math.hypot(q.c + 0.5 - px, q.r + 0.5 - py); if (d < bd) { bd = d; best = q; } });
+      if (!best) return null;
+      k = best; var ft = 0.45 + bd * 0.075;
+      px = t.x + (t.vx || 0) * ft; py = t.y + (t.vy || 0) * ft;
+      if (t.vx) { if (px > COLS - 1.2) px = 2 * (COLS - 1.2) - px; if (px < 1.2) px = 2.4 - px; }
+      if (t.vy && py > WATER - 0.35) py = WATER - 0.35;
+    }
+    return { x: px, y: py, cannon: k.id };
   }
   function shipGap(s) { return Math.max(2.0, 4.6 - s.round * 0.3); }
 
   // player taps a target (cell coordinates, fractional)
   function fire(s, tx, ty, ev) {
-    if (s.phase !== 'battle') return false;
+    if (s.phase !== 'battle' || s.left <= 0) return false; // no new shots once the battle clock has run out
     var best = null, bd = 1e9;
     s.cannons.forEach(function (k) { if (!k.live || k.cd > 0) return; var d = Math.hypot(k.c + 0.5 - tx, k.r + 0.5 - ty); if (d < bd) { bd = d; best = k; } });
     if (!best) return false;
     best.cd = 2.2; best.ang = Math.atan2(ty - best.r - 0.5, tx - best.c - 0.5);
+    tx = Math.max(-0.5, Math.min(COLS + 0.5, tx)); ty = Math.max(-0.5, Math.min(ROWS + 0.5, ty));
     var sh = { id: s.nid++, mine: true, x0: best.c + 0.5, y0: best.r + 0.5, x: tx, y: ty, t: 0, d: 0.45 + bd * 0.075 };
     s.shots.push(sh);
     if (ev) ev.push({ e: 'fire', from: best.id, shot: sh });
@@ -132,6 +188,9 @@
           }
         }
       }
+      stepRaids(s, dt, ev);
+      // river clear (no boat, raft or raider left, none still to come): the battle winds down in 1.5 s instead of idling
+      if (s.phase === 'battle' && s.left > 1.5 && !s.ships.some(function (q) { return q.sink <= 0; }) && !s.rafts.some(function (q) { return q.sink <= 0; }) && !s.raiders.length) { s.left = 1.5; ev.push({ e: 'clear' }); }
       for (i = s.shots.length - 1; i >= 0; i--) {
         var sh = s.shots[i]; sh.t += dt;
         if (sh.t < sh.d) continue;
@@ -141,29 +200,89 @@
           s.ships.forEach(function (q) {
             if (q.sink > 0 || Math.abs(q.x - sh.x) > 1.25 || Math.abs(q.y - sh.y) > 0.75) return;
             hit = true; q.hp--;
-            if (q.hp <= 0) { q.sink = 1.2; s.sunk++; s.score += 100; ev.push({ e: 'sunk', x: q.x, y: q.y }); }
+            ev.push({ e: 'shiphit', id: q.id, hp: q.hp, x: q.x, y: q.y });
+            if (q.hp <= 0) { q.sink = 1.2; s.sunk++; s.score += 100; s.stats.boats++; s.stats.boatPts += 100; s.rs.boats++; s.rs.pts += 100; ev.push({ e: 'sunk', id: q.id, x: q.x, y: q.y, type: q.type, pts: 100, last: !s.ships.some(function (o) { return o.sink <= 0; }) && !s.rafts.some(function (o) { return o.sink <= 0 && o.delay <= 0; }) }); }
           });
-          ev.push({ e: hit ? 'hit' : (sh.y < WATER ? 'splash' : 'dirt'), x: sh.x, y: sh.y });
+          s.rafts.forEach(function (q) {
+            if (q.sink > 0 || q.delay > 0 || Math.abs(q.x - sh.x) > 0.8 || Math.abs(q.y - sh.y) > 0.6) return;
+            hit = true; q.hp = 0; q.sink = 1.0; s.score += RAFT.pts; s.stats.rafts++; s.stats.raidPts += RAFT.pts; s.rs.rafts++; s.rs.pts += RAFT.pts;
+            ev.push({ e: 'raftsunk', id: q.id, x: q.x, y: q.y, pts: RAFT.pts });
+          });
+          for (var j = s.raiders.length - 1; j >= 0; j--) {
+            var rd = s.raiders[j];
+            if (Math.hypot(rd.x - sh.x, rd.y - sh.y) > 0.75) continue;
+            hit = true; s.raiders.splice(j, 1); s.score += RAFT.raiderPts; s.stats.raiders++; s.stats.raidPts += RAFT.raiderPts; s.rs.raiders++; s.rs.pts += RAFT.raiderPts;
+            ev.push({ e: 'raiderdown', id: rd.id, x: rd.x, y: rd.y, pts: RAFT.raiderPts });
+          }
+          ev.push({ e: hit ? 'hit' : (sh.y < WATER ? 'splash' : 'dirt'), x: sh.x, y: sh.y, id: sh.id });
         } else {
-          var c2 = Math.floor(sh.x), r2 = Math.floor(sh.y), wi = idx(c2, r2);
-          if (s.walls[wi]) { s.walls[wi] = 0; ev.push({ e: 'wall', x: sh.x, y: sh.y }); }
-          else ev.push({ e: 'dirt', x: sh.x, y: sh.y });
+          var c2 = Math.floor(sh.x), r2 = Math.floor(sh.y);
+          if (!(inLand(c2, r2) && knockWall(s, c2, r2, ev, 'ship'))) ev.push({ e: 'dirt', x: sh.x, y: sh.y, id: sh.id, enemy: true });
         }
       }
     }
     if (s.left <= 0) {
-      if (s.phase === 'cannons') { startBattle(s); ev.push({ e: 'phase', p: 'battle' }); }
+      if (s.phase === 'cannons') { startBattleEv(s, ev); }
       else if (s.phase === 'battle') {
-        if (!s.shots.length) { territory(s); s.phase = 'repair'; s.left = T.repair; s.piece = newPiece(s); s.next = newPiece(s); ev.push({ e: 'phase', p: 'repair' }); }
+        if (!s.shots.length) {
+          // raiders and rafts still out run off when the shooting stops (they never dig while you cannot shoot)
+          var gone = s.rafts.filter(function (q) { return q.sink <= 0; }).map(function (q) { return q.id; }).concat(s.raiders.map(function (q) { return q.id; }));
+          if (gone.length) ev.push({ e: 'flee', ids: gone });
+          s.rafts = []; s.raiders = [];
+          territory(s); s.phase = 'repair'; s.left = T.repair; s.piece = newPiece(s); s.next = newPiece(s); ev.push({ e: 'phase', p: 'repair' });
+        }
       } else if (s.phase === 'repair') {
         territory(s);
-        if (fortsAlive(s) === 0) { s.over = true; s.phase = 'over'; ev.push({ e: 'over' }); }
-        else { s.score += s.area * 5 + fortsAlive(s) * 50; s.round++; startCannons(s); if (!freeSpots(s)) s.cannonsLeft = 0; ev.push({ e: 'phase', p: 'cannons' }); }
+        var fa = fortsAlive(s), row = { round: s.round, boats: s.rs.boats, rafts: s.rs.rafts, raiders: s.rs.raiders, area: 0, forts: 0, pts: s.rs.pts };
+        if (fa === 0) { s.rounds.push(row); s.over = true; s.phase = 'over'; ev.push({ e: 'over' }); }
+        else {
+          var ap = s.area * 5, fp = fa * 50;
+          s.score += ap + fp; s.stats.area += s.area; s.stats.areaPts += ap; s.stats.forts += fa; s.stats.fortPts += fp;
+          row.area = s.area; row.forts = fa; row.pts += ap + fp; s.rounds.push(row);
+          ev.push({ e: 'round', round: s.round, area: s.area, forts: fa, pts: ap + fp });
+          s.round++; startCannons(s); if (!freeSpots(s)) s.cannonsLeft = 0; ev.push({ e: 'phase', p: 'cannons' });
+        }
       }
     }
     return ev;
   }
 
+  function nearestWall(s, x, y) {
+    var best = null, bd = 1e9;
+    for (var r = WATER; r < ROWS; r++) for (var c = 0; c < COLS; c++) {
+      if (!s.walls[idx(c, r)]) continue;
+      var d = Math.hypot(c + 0.5 - x, r + 0.5 - y); if (d < bd) { bd = d; best = [c, r]; }
+    }
+    return best ? { c: best[0], r: best[1], d: bd } : null;
+  }
+  function stepRaids(s, dt, ev) {
+    if (s.phase !== 'battle') return;
+    var i;
+    for (i = s.rafts.length - 1; i >= 0; i--) {
+      var rf = s.rafts[i];
+      if (rf.sink > 0) { rf.sink -= dt; if (rf.sink <= 0) s.rafts.splice(i, 1); continue; }
+      if (rf.delay > 0) { rf.delay -= dt; if (rf.delay <= 0) ev.push({ e: 'raftgo', id: rf.id }); continue; }
+      rf.y += rf.vy * dt;
+      if (rf.y >= WATER - 0.35) {
+        s.rafts.splice(i, 1);
+        var crew = [];
+        for (var k = 0; k < RAFT.crew; k++) { var rd = { id: s.nid++, x: rf.x + (k - (RAFT.crew - 1) / 2) * 0.7, y: WATER + 0.3, cd: RAFT.dig, raft: rf.id }; s.raiders.push(rd); crew.push(rd.id); }
+        ev.push({ e: 'land', id: rf.id, x: rf.x, y: WATER, crew: crew });
+      }
+    }
+    s.raiders.forEach(function (rd) {
+      var w = nearestWall(s, rd.x, rd.y);
+      if (!w) { rd.dig = false; return; }
+      if (w.d > RAFT.reach) {
+        var dx = w.c + 0.5 - rd.x, dy = w.r + 0.5 - rd.y, l = Math.hypot(dx, dy), m = Math.min(l - RAFT.reach + 0.05, RAFT.walk * dt);
+        rd.x += dx / l * m; rd.y += dy / l * m; rd.vx = dx / l * RAFT.walk; rd.vy = dy / l * RAFT.walk; rd.dig = false;
+        rd.cd = Math.max(rd.cd, 1.2);
+      } else {
+        rd.vx = 0; rd.vy = 0; rd.dig = true; rd.wc = w.c; rd.wr = w.r; rd.cd -= dt;
+        if (rd.cd <= 0) { rd.cd = RAFT.dig; knockWall(s, w.c, w.r, ev, 'raider'); ev[ev.length - 1].raider = rd.id; }
+      }
+    });
+  }
   function newPiece(s) {
     var max = s.round < 3 ? 9 : PIECES.length, k = Math.floor(s.R() * max), cells = PIECES[k].map(function (p) { return [p[0], p[1]]; });
     var turns = Math.floor(s.R() * 4);
@@ -185,15 +304,26 @@
     }
     return true;
   }
-  function placePiece(s, c, r) {
+  function placePiece(s, c, r, ev) {
     if (s.phase !== 'repair' || !s.piece || !canPlace(s, s.piece, c, r)) return false;
-    s.piece.forEach(function (p) { s.walls[idx(c + p[0], r + p[1])] = 1; });
+    var before = s.terr.slice(), fb = s.forts.map(function (f) { return f.alive; }), cells = [];
+    s.piece.forEach(function (p) { s.walls[idx(c + p[0], r + p[1])] = 1; cells.push([c + p[0], r + p[1]]); });
     territory(s);
     s.piece = s.next; s.next = newPiece(s);
+    if (ev) {
+      ev.push({ e: 'piece', cells: cells });
+      var gained = [];
+      for (var i = 0; i < COLS * ROWS; i++) if (s.terr[i] && !before[i]) gained.push([i % COLS, (i - i % COLS) / COLS]);
+      var forts = []; s.forts.forEach(function (f, k) { if (f.alive && !fb[k]) forts.push(k); });
+      if (gained.length) ev.push({ e: 'closed', cells: gained, forts: forts, area: s.area });
+    }
     return true;
   }
   function rotatePiece(s) { if (s.piece) s.piece = rotate(s.piece); }
+  // any spot where the current piece fits (used by the demo / scripted player)
+  function fitsAnywhere(s, cells) { for (var r = WATER; r < ROWS; r++) for (var c = 0; c < COLS; c++) if (canPlace(s, cells, c, r)) return true; return false; }
 
   return { COLS: COLS, ROWS: ROWS, WATER: WATER, T: T, PIECES: PIECES, newGame: newGame, territory: territory, fortsAlive: fortsAlive, pickHome: pickHome,
-    canCannon: canCannon, placeCannon: placeCannon, fire: fire, step: step, canPlace: canPlace, placePiece: placePiece, rotatePiece: rotatePiece, rotate: rotate, idx: idx, startBattle: startBattle };
+    canCannon: canCannon, placeCannon: placeCannon, fire: fire, step: step, canPlace: canPlace, placePiece: placePiece, rotatePiece: rotatePiece, rotate: rotate, idx: idx, startBattle: startBattle,
+    RAFT: RAFT, lead: lead, enclosedForts: enclosedForts, nearestWall: nearestWall, fitsAnywhere: fitsAnywhere, freeSpots: freeSpots };
 });

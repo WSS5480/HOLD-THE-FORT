@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1a0f08">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Hold the Fort</title>
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; background: #140c06; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+  #game { position: fixed; left: env(safe-area-inset-left); right: env(safe-area-inset-right); top: env(safe-area-inset-top); bottom: env(safe-area-inset-bottom); }
+  #game canvas { display: block; }
+  #boot { position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; background: #140c06; transition: opacity 0.35s; }
+  #boot.off { opacity: 0; pointer-events: none; }
+  #boot .t { text-align: center; color: #f3d9a4; font: 900 24px Georgia, serif; letter-spacing: 3px; text-shadow: 0 2px 0 #000; }
+  #boot .t i { display: block; margin: 16px auto 0; width: 160px; height: 6px; border-radius: 3px; background: rgba(255,255,255,0.12); overflow: hidden; position: relative; }
+  #boot .t i:after { content: ''; position: absolute; left: -40%; top: 0; bottom: 0; width: 40%; background: linear-gradient(90deg, #f0a32a, #ffe08a); animation: bar 0.9s linear infinite; }
+  @keyframes bar { to { left: 100%; } }
+</style>
+</head>
+<body>
+<div id="boot"><div class="t"><b>HOLD THE FORT</b><i></i></div></div>
+<div id="game"></div>
+<script>window.ART = /*ART*/{}; window.SHEETS = /*SHEETS*/{}; window.ANIM = /*ANIM*/{};
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () {});</script>
+<script src="phaser.min.js"></script>
+<script src="fort.js?v=__V__"></script>
+<script src="sfx.js?v=__V__"></script>
+<script src="tex.js?v=__V__"></script>
+<script src="world.js?v=__V__"></script>
+<script src="ui.js?v=__V__"></script>
+<script src="auto.js?v=__V__"></script>
+<script src="main.js?v=__V__"></script>
+</body>
+</html>

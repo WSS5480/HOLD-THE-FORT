@@ -51,5 +51,78 @@ ok(s.over || (s.phase === 'cannons' && s.round === 2), 'repair ends in game over
 const g = F.newGame(9); F.pickHome(g, 2);
 let n = 0; while (!g.over && n++ < 20000) F.step(g, 0.1);
 ok(g.over, 'an unattended game ends');
+
+// ---- events for the presentation (Phaser build) ----
+{
+  const g = F.newGame(5), ev = [];
+  F.pickHome(g, 1, ev);
+  ok(ev[0].e === 'pick' && ev[0].walls.length === 20 && ev[1].e === 'phase', 'pick emits the ring and the phase');
+  ev.length = 0; ok(F.placeCannon(g, 10, 6, ev) && ev[0].e === 'cannon' && ev[0].left === 2, 'cannon event with count left');
+  // knock a wall: breach reported once for the home fort
+  g.phase = 'battle'; g.left = 5; ev.length = 0;
+  g.shots.push({ id: 99, mine: false, x0: 5, y0: 1, x: 8.5, y: 5.5, t: 0, d: 0.1 }); F.step(g, 0.2, ev);
+  const w = ev.find(e => e.e === 'wall');
+  ok(w && w.c === 8 && w.r === 5 && w.breach.length === 1 && w.breach[0] === 1, 'wall event reports the breach: ' + JSON.stringify(w));
+  ev.length = 0; g.shots.push({ id: 98, mine: false, x0: 5, y0: 1, x: 9.5, y: 5.5, t: 0, d: 0.1 }); F.step(g, 0.2, ev);
+  const w2 = ev.find(e => e.e === 'wall'); ok(w2 && w2.breach.length === 0, 'breach only reported once');
+  ok(g.forts[1].alive && g.cannons[0].live, 'enclosure check does not change state mid-battle');
+  // repair closes it: piece + closed events
+  g.phase = 'repair'; g.shots = []; F.territory(g); g.piece = [[0, 0], [1, 0]]; g.next = [[0, 0]]; ev.length = 0;
+  ok(F.placePiece(g, 8, 5, ev), 'piece placed over the gap');
+  const pc = ev.find(e => e.e === 'piece'), cl = ev.find(e => e.e === 'closed');
+  ok(pc && pc.cells.length === 2, 'piece event lists cells');
+  ok(cl && cl.cells.length === 16 && cl.forts[0] === 1, 'closed event lists the gained squares and the fort: ' + (cl && cl.cells.length));
+}
+// ---- fire is refused once the clock is out ----
+{ const g = F.newGame(2); F.pickHome(g, 0); F.placeCannon(g, 1, 7); g.phase = 'battle'; g.left = 0; ok(!F.fire(g, 5, 1), 'no shot after the battle clock runs out'); }
+// ---- lead: aims ahead of a moving ship ----
+{
+  const g = F.newGame(2); F.pickHome(g, 0); F.placeCannon(g, 1, 7); g.phase = 'battle'; g.left = 10;
+  const sp = { x: 5, y: 1.5, vx: 1 }; const L1 = F.lead(g, sp);
+  ok(L1 && L1.x > 5.5 && L1.x < 7.5 && Math.abs(L1.y - 1.5) < 1e-9, 'lead aims ahead: ' + JSON.stringify(L1));
+  g.ships = [{ id: 50, x: 5, y: 1.5, vx: 1, hp: 1, max: 1, cd: 99, sink: 0, type: 'boat1' }];
+  F.fire(g, L1.x, L1.y); const ev = []; for (let i = 0; i < 30; i++) F.step(g, 0.05, ev);
+  ok(ev.some(e => e.e === 'sunk' && e.id === 50 && e.last === true), 'led shot sinks the moving ship (last one)');
+  ok(g.stats.boats === 1 && g.stats.boatPts === 100 && g.rs.boats === 1, 'boat counted in the breakdown');
+}
+// ---- landing rafts: none before round 3, telegraphed, land raiders, raiders dig, can be shot, flee at battle end ----
+{
+  const g = F.newGame(4); F.pickHome(g, 2); const ev = [];
+  g.left = 0; F.step(g, 0.1, ev); ok(g.phase === 'battle' && g.rafts.length === 0, 'no rafts in round 1');
+  const h = F.newGame(4); F.pickHome(h, 2); h.round = 3; h.left = 0; ev.length = 0; F.step(h, 0.1, ev);
+  const tel = ev.filter(e => e.e === 'raft');
+  ok(h.rafts.length === 1 && tel.length === 1 && tel[0].at > 2, 'round 3: one raft, telegraphed with landing column and time: ' + JSON.stringify(tel[0]));
+  ok(tel[0].c >= 1 && tel[0].c <= 12, 'landing column on the map');
+  h.ships = []; h.left = 99; let landed = null, raids = 0;
+  for (let i = 0; i < 400; i++) { const e2 = []; F.step(h, 0.1, e2); e2.forEach(e => { if (e.e === 'land') landed = e; if (e.e === 'wall' && e.by === 'raider') raids++; }); }
+  ok(landed && landed.crew.length === 2, 'raft lands two raiders');
+  ok(raids >= 3, 'raiders knock out wall blocks: ' + raids);
+  // shoot a raider
+  h.cannons = [{ id: 77, c: 6, r: 16, cd: 0, live: true }]; h.forts[2].alive = true;
+  const rd = h.raiders[0]; const sc0 = h.score; F.fire(h, rd.x, rd.y); const e3 = []; for (let i = 0; i < 20; i++) F.step(h, 0.1, e3);
+  ok(e3.some(e => e.e === 'raiderdown' && e.id === rd.id) && h.score >= sc0 + 25, 'a shell kills a raider');
+  // battle end: the rest flee
+  h.raiders.push({ id: 900, x: 3, y: 9, cd: 3 }); h.left = 0; const e4 = []; F.step(h, 0.1, e4);
+  ok(h.phase === 'repair' && h.raiders.length === 0 && e4.some(e => e.e === 'flee'), 'survivors flee when the battle ends');
+  // round 5: two rafts, round 7+: three
+  const k = F.newGame(4); F.pickHome(k, 0); k.round = 7; k.left = 0; F.step(k, 0.1); ok(k.rafts.length === 3, 'three rafts by round 7');
+  // a raft can be sunk on the water
+  const m = F.newGame(4); F.pickHome(m, 0); F.placeCannon(m, 1, 7); m.round = 3; m.left = 0; F.step(m, 0.1); m.ships = []; m.left = 50;
+  const rf = m.rafts[0]; rf.delay = 0; rf.y = 2; rf.vy = 0; m.cannons.forEach(q => q.cd = 0); F.fire(m, rf.x, rf.y); const e5 = []; for (let i = 0; i < 30; i++) F.step(m, 0.1, e5);
+  ok(e5.some(e => e.e === 'raftsunk'), 'a raft can be sunk before it lands');
+}
+// ---- per-round breakdown rows add up to the score ----
+{
+  const g = F.newGame(11); F.pickHome(g, 0); let n = 0;
+  while (!g.over && n++ < 20000) { F.step(g, 0.1); if (g.phase === 'battle') g.ships.forEach(q => { if (q.sink <= 0 && q.x > 3 && q.x < 11 && q.hp > 0) { const ev = []; g.cannons.forEach(k => k.live = true); F.fire(g, q.x + q.vx * 0.8, q.y); } }); }
+  const sum = g.rounds.reduce((a, r) => a + r.pts, 0);
+  ok(g.over && g.rounds.length >= 1 && sum === g.score, 'round rows add up to the score: ' + sum + ' vs ' + g.score);
+  const st = g.stats; ok(st.boatPts + st.raidPts + st.areaPts + st.fortPts === g.score, 'stat totals add up to the score');
+}
+// ---- a clear river ends the battle early ----
+{ const g = F.newGame(6); F.pickHome(g, 0); g.left = 0; F.step(g, 0.1); g.ships.forEach(q => { q.hp = 0; q.sink = 0.05; }); const ev = []; F.step(g, 0.1, ev); F.step(g, 0.1, ev);
+  ok(g.left <= 1.5 && ev.some(e => e.e === 'clear'), 'battle winds down when the river is clear: ' + g.left.toFixed(2)); }
+{ const g = F.newGame(6); F.pickHome(g, 0); g.round = 3; g.left = 0; F.step(g, 0.1); g.ships = []; const ev = []; F.step(g, 0.1, ev);
+  ok(g.left > 10 && !ev.some(e => e.e === 'clear'), 'not while a raft is still to come'); }
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

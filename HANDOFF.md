@@ -3,27 +3,42 @@
 Started Dec 5 2026. Steve asked for "a game off of Rampart games": the classic loop of building walls from puzzle pieces, placing cannons inside them, fighting, then rebuilding against a clock. This is an original game with that loop; do not use the Rampart name, art or sounds.
 
 ## How Steve works
-Same rules as Rio Showdown's HANDOFF.md (repo WSS5480/RIO-SHOWDOWN): phone-length replies, numbered to-dos, nothing goes live without "ship it", keep this file updated in the same commit as every change, summary numbers drill down, no sideways tables.
+Same rules as Rio Showdown's HANDOFF.md (repo WSS5480/RIO-SHOWDOWN): phone-length replies, numbered to-dos, nothing goes live without "ship it", keep this file updated in the same commit as every change, summary numbers drill down, no sideways tables. He judges games on motion, impact and touch feel; he rejected five Rio builds as "too basic". Look at every still and the video yourself before showing him.
 
-## The game (Build 1)
+## The game
 - One player against riverboats on the Rio Grande. Board is 14 wide by 20 tall; the top 4 rows are river.
 - Pick one of three forts; a wall ring goes up around it.
 - Each round: place cannons inside your walls (12 s), battle (18 s; tap a boat to fire the nearest loaded cannon; boats shoot wall blocks), rebuild (24 s; place puzzle pieces to close the gaps).
 - Ground counts as yours only if walls close it in with no gaps, diagonal gaps included. If no fort is closed in when rebuild ends, the game is over.
-- Score: 100 per boat sunk, plus 5 per enclosed square and 50 per fort held each round. More and tougher boats every round.
+- From round 3, landing rafts: each raft's landing spot is marked on the bank (with a countdown) from the start of the battle; it drifts down the river, lands two raiders who walk to the nearest wall and knock a block out every 3 s until shot. Rafts can be sunk on the water. Survivors run off when the battle ends (they never dig while you cannot shoot). 1 raft in rounds 3–4, 2 in 5–6, 3 from round 7.
+- Score: 100 per boat, 50 per raft, 25 per raider, plus 5 per enclosed square and 50 per fort held each round. More and tougher boats every round (ironclads from round 4).
 
-## Files
-- `fort.js` — rules engine, pure (no DOM or clock). `fort.test.js` — `node fort.test.js`, 24 checks.
-- `app.html` — screens and drawing. `build.js` — `node build.js` writes one self-contained `dist/index.html`.
-- `art/` — painted art from Steve's Canva (boat, wall tile, land, plus the cannon and tower from Rio Showdown). `snd/` + `voice.py` — Bella's lines (Kokoro `af_bella`).
-- `shot.js` — Playwright run at phone size; look at the screenshots before showing Steve.
+## Build 2 — Phaser rebuild (Dec 6 2026, branch `phaser-rebuild`, not shipped)
+Steve: "Now fix the rampart game", chose "Same rebuild as Rio". The old canvas `app.html` is gone; the page at `/` is the Phaser game.
+- `fort.js` — rules engine, pure (no DOM or clock). Now emits an event list for the presentation: `pick`, `cannon`, `piece`, `closed` (gained squares + forts), `fire`, `shipfire`, `shiphit`, `sunk` (with `last`), `splash`, `dirt`, `wall` (with `breach` the moment a held fort opens, once per fort), `raft` (telegraph: column + seconds to landing), `raftgo`, `land`, `raiderdown`, `raftsunk`, `flee`, `phase`, `round`, `over`. New pure helpers: `lead` (aim point for a moving target from the cannon `fire` will pick), `enclosedForts` (no state change), `nearestWall`, `fitsAnywhere`. Score breakdown in `s.stats` and `s.rounds` (rules do not read them). Rule changes: landing rafts (above); `fire` refuses new shots once the battle clock is out (the old build could keep a battle alive forever); a battle winds down to 1.5 s once the river is clear (no boat, raft or raider left or still to come; event `clear`) instead of idling.
+- `fort.test.js` — `node fort.test.js`, 49 checks (24 old + events, breach, lead, rafts/raiders, breakdown sums, early battle end).
+- `src/` — `index.html` (template), `main.js` (scene shell: layers, two cameras, loop, auto quality, `window.__fort` debug hook), `world.js` (board views, art prep, effects, event handling), `ui.js` (HUD, touch, banners, title/attract, how-to, pause, score sheet, result), `auto.js` (scripted player: attract loop and captures), `sfx.js` + `tex.js` (from Rio `/next`, extended), `vendor/phaser.min.js` (Phaser 3.90, tracked; no npm).
+- `build.js` — `node build.js` writes `dist/` (index.html, Phaser, scripts, art, sounds, PWA files; the service worker precaches every file; bump `V` in `pwa/sw.js` every build, now `fort-b2`).
+- Art is a data swap: `build.js` uses `art/new/<file>` when present (Scenario paintings: ground, wall, rubble, fort1–3, fort_ruin, crater, boat1, boat2, raft) and falls back to `art/` / `art/fallback/` otherwise. Sheets (boat1/boat2/raft, 4x3 grids: steaming / firing / sinking) are cut and measured at load; optional `art/new/<name>.json` holds `turn` (1 = bow first, 0 = broadside), `flipRight`, `size`, `alpha` (threshold for measuring the hull), `swap` (bad frame -> replacement). boat1 turns only slightly (it is a three-quarter painting, so a full turn would put its smoke sideways); boat2 (top-down ironclad) turns bow first.
+- Ground: the painting's river band (top 3.5%–27.2% of its height) is laid exactly on the engine's 4 water rows; the land is mirrored below where the painting runs out; it stretches to screen width.
+- Walls are autotiled from the painted block (`wallTex`): sand top, timber cap and two merlons on every open edge, adobe/stone face on the south side, so a ring reads as one rampart. Tiles join live as neighbours change; the tray and the floating piece use the same joins.
+- Rio sheets copied into `art/anim/`: `cannon_b` (crew + gun from behind: idle, FIRE frame with recoil on the shot, crew ramming through the reload) and `bandits_f` (raiders: walk, hack at the wall, fall).
+- Forts fly an animated flag from the painted pole (tips measured, `POLES` in world.js) while held; the flag drops when breached; a lost fort turns to `fort_ruin` with smoke and fire.
+- Touch: a quick tap acts where you tapped; hold or drag lifts the piece / cannon ghost / crosshair 78 px above the thumb, snaps it to the grid with a green/red ghost, and acts on release. Rebuild: touch the board or drag from the tray; the piece hovers over its ghost; invalid drops fly back to the tray; big ROTATE button or a second finger rotates; NEXT preview. Battle: tap a boat/raft/raider = the nearest loaded cannon leads it; hold-drag the crosshair = every loaded cannon fires at it in turn, with a lead ring and dotted lead line on a snapped target. Reload ring on each cannon. `navigator.vibrate` on pick, place, fire, hits, breach, errors. Buttons are 44 px or more.
+- Juice: muzzle flash + smoke + recoil, shells on arcs with ground shadows and smoke trails, red landing ring under every enemy shell, splashes (columns, foam rings, droplets), craters on land, crumbling walls (stones, dust, rubble decal), layered explosions, camera shake by power, hit-stop on every sinking, slow-motion push-in when the river is cleared, floating score numbers, stacking banners, red screen-edge pulse on a breach, last 5 s of rebuild (bar flashes, ticks, big countdown, Bella "hurry"), gold sweep across newly held ground with FORT SECURED!, day to dusk over the rounds, river caustics and glints, boat wakes and stack steam, damaged boats burn, raft crews fire covering shots.
+- HUD: round + phase (+ boats / raiders left), score (tap -> breakdown: totals, then one card per round, Back), phase timer bar, pause (resume / sound / quit). Result: score, best (localStorage `fort-best`), rounds survived, boats sunk, Play again / Score details / Title.
+- Title: painted field with the scripted player defending behind it; How to play (~20 s, three tiny animated demos: build, cannons, fire; skippable; shown once before the first game, `fort-how`).
+- Auto quality from Rio: judged every ~1.5 s; over 24 ms a frame -> half particles, then render scale 1.5, then 1 (frame-stepped captures never step down).
+- Checks: `node fort.test.js`; `node build.js`; `node cap.js shots [w h]` (scripted touch player through title, how-to, pick, cannons, battle, rebuild, rafts, score sheet, game over; stills in `shots/`); `node cap.js video [w h]` (~60 s highlight, frame-stepped 30 fps webm). URL flags: `?seed=N`, `?auto` (bot plays), `?play` (skip title), `?fps=1`, `?q=1` (render scale).
 
 ## Hosting
-Live at https://rio-showdown.onrender.com/fort — served from the Rio Showdown site because Render is at its 25-service limit. To update: `node build.js` here, copy `dist/*` into `fort_site/` in the RIO-SHOWDOWN repo, push that repo. When a slot is free, create the static site below and remove `fort_site/` from Rio Showdown.
-Repo WSS5480/HOLD-THE-FORT, Render static site in MY APPS (build `node build.js`, publish `dist`). `pwa/` holds the home-screen icon, manifest and offline cache; bump `V` in `pwa/sw.js` every build.
+Live (Build 1) at https://rio-showdown.onrender.com/fort — served from the Rio Showdown site because Render is at its 25-service limit. Build 2 is multi-file now (not one self-contained html): to update, `node build.js` here, copy all of `dist/` (with `art/`, `snd/`) into `fort_site/` in the RIO-SHOWDOWN repo, push that repo. When a slot is free, create a Render static site for WSS5480/HOLD-THE-FORT in MY APPS (build `node build.js`, publish `dist`) and remove `fort_site/` from Rio Showdown.
 
-## Not built yet
-Two-player (fort against fort), landing parties from the boats, more maps, accounts, a leaderboard.
+## Not built yet / open
+1. Two-player (fort against fort), more maps, accounts, a leaderboard.
+2. Difficulty: the scripted player usually reaches rounds 5–9; ring holes on the map edge (forts 1 and 2 sit near the left/right edges) are the usual cause of a loss. Steve has not played Build 2 yet.
+3. dist is ~2.3 MB (Phaser 1.2 MB, art ~0.6 MB, sounds).
 
 ## Change log
+- Dec 6 2026 — Build 2 on branch `phaser-rebuild`: Phaser rebuild with the Scenario paintings, landing rafts + raiders (rule + tests), engine events, new touch controls, effects, title/attract, how-to, score breakdown, result, PWA cache of all files. Not committed by the coder; waiting on the manager and Steve.
 - Dec 5 2026 — Build 1: engine, tests, phone screens, art, voice.
