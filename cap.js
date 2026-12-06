@@ -15,7 +15,7 @@ const MIME = { '.html': 'text/html', '.js': 'application/javascript', '.webp': '
   const ctx = await b.newContext({ viewport: { width: VW, height: VH }, deviceScaleFactor: VIDEO ? 1 : 2, hasTouch: true });
   await ctx.route('http://fort.local/**', r => { let u = new URL(r.request().url()).pathname; if (u.endsWith('/')) u += 'index.html'; const f = path.join(ROOT, decodeURIComponent(u)); if (!fs.existsSync(f)) return r.fulfill({ status: 404, body: 'nf' }); r.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'content-type': MIME[path.extname(f)] || 'application/octet-stream' } }); });
   const p = await ctx.newPage();
-  const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+  const errs = []; p.on('crash', () => console.log('PAGE CRASHED')); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   await p.goto('http://fort.local/?seed=' + (process.env.SEED || 12));
   await p.waitForFunction(() => window.__fort && window.__fort.mode() === 'title', null, { timeout: 30000 });
   const FR = '/tmp/fort-frames'; let fr = 0, sn = 0, rec = true;
@@ -55,6 +55,7 @@ const MIME = { '.html': 'text/html', '.js': 'application/javascript', '.webp': '
   let phKey = '', phFrames = 0;
   while (guard++ < 4000) {
     const s = await st();
+    if (guard % 300 === 0) console.log('progress', JSON.stringify(s), await p.evaluate(() => [window.__fort.scene.paused, window.__fort.scene.ov]));
     if (VIDEO) {
       const k = s.round + s.ph; if (k !== phKey) { phKey = k; phFrames = fr; } const inPh = fr - phFrames;
       rec = (s.ph === 'cannons' && s.round === 1 && inPh < 90) || (s.ph === 'battle' && (s.round === 1 || s.round === 3 || (s.round === 2 && inPh < 300))) || (s.ph === 'repair' && s.round === 1 && inPh < 200);
@@ -83,7 +84,7 @@ const MIME = { '.html': 'text/html', '.js': 'application/javascript', '.webp': '
       // pick a target: raiders first, then rafts, then a boat in view; tap it (the game leads it)
       // (the first raft is left alone so it lands and the raiders get filmed; after that they are shot like the rest)
       const letLand = !shots.land && s.round <= 4;
-      const t = await p.evaluate((letLand) => { const s = window.__fort.s, sc = window.__fort.scene; const r = (s.raiders.length && (window.__landT = (window.__landT || 0) + 1) > 25 ? s.raiders[0] : null) || (letLand ? null : s.rafts.find(q => q.delay <= 0 && q.sink <= 0)) || s.ships.filter(q => q.sink <= 0 && q.x > 1.6 && q.x < 12.4 && !(letLand && s.rafts.some(r => r.sink <= 0 && Math.abs(r.x - q.x) < 3))).sort((a, b) => a.hp - b.hp)[0]; return r ? { x: sc.X(r.x), y: sc.Y(r.y), ready: s.cannons.some(k => k.live && k.cd <= 0) } : null; }, letLand);
+      const t = await p.evaluate((letLand) => { const s = window.__fort.s, sc = window.__fort.scene; const r = (s.raiders.length && (window.__landT = (window.__landT || 0) + 1) > 25 ? s.raiders[0] : null) || (letLand ? null : s.rafts.find(q => q.delay <= 0 && q.sink <= 0 && q.y > 0.4)) || s.ships.filter(q => q.sink <= 0 && q.x > 1.6 && q.x < 12.4 && !(letLand && s.rafts.some(r => r.sink <= 0 && Math.abs(r.x - q.x) < 3))).sort((a, b) => a.hp - b.hp)[0]; return r ? { x: sc.X(r.x), y: sc.Y(r.y), ready: s.cannons.some(k => k.live && k.cd <= 0) } : null; }, letLand);
       if (t && t.ready && !giveUp) {
         if (!shots.aim && s.left < 14) { // hold and drag the crosshair: lifted above the thumb, lead ring on the boat
           await down(t.x + 20, t.y + 90); for (let i = 0; i < 8; i++) { await move(t.x + 10 - i * 2, t.y + 78); await adv(2); }
@@ -103,6 +104,7 @@ const MIME = { '.html': 'text/html', '.js': 'application/javascript', '.webp': '
       if (s.ph === 'pick') { const f = await cell(3, 9); await tap(f.x, f.y); await adv(10); continue; }
     if (giveUp) { if (VIDEO) rec = false; await adv(30); continue; }
       if (s.round === 4 && !shots.sheet) { shots.sheet = 1; await press('score'); await adv(12); await shot('score-breakdown'); await press('back'); await adv(6); }
+      if (!shots.rstart) { shots.rstart = 1; await adv(14); await shot('rebuild-start'); }
       const plan = await p.evaluate(() => window.__fort.scene.planRepair());
       if (!plan) { await adv(20); continue; }
       for (let i = 0; i < plan.rot; i++) { await press('rotate'); await adv(3); }

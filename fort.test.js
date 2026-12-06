@@ -8,26 +8,26 @@ ok(s.phase === 'pick', 'starts on fort pick');
 ok(F.pickHome(s, 0) && s.phase === 'cannons', 'pick -> cannons');
 ok(s.area === 16 && s.forts[0].alive && !s.forts[1].alive, 'ring encloses 4x4 with the home fort: ' + s.area);
 ok(s.cannonsLeft === 3, 'three cannons in round 1');
-ok(!F.placeCannon(s, 2, 8), 'no cannon on the fort');
+ok(!F.placeCannon(s, 3, 8), 'no cannon on the fort');
 ok(!F.placeCannon(s, 8, 12), 'no cannon outside the walls');
-ok(F.placeCannon(s, 1, 7) && F.placeCannon(s, 4, 7) && F.placeCannon(s, 1, 10), 'cannons placed inside');
-ok(!F.placeCannon(s, 4, 10), 'only three');
+ok(F.placeCannon(s, 2, 7) && F.placeCannon(s, 5, 7) && F.placeCannon(s, 2, 10), 'cannons placed inside');
+ok(!F.placeCannon(s, 5, 10), 'only three');
 // phase rolls to battle, ships arrive
 let ev = [];
 for (let i = 0; i < 40 && s.phase === 'cannons'; i++) F.step(s, 0.1, ev);
 ok(s.phase === 'battle' && s.ships.length === 3, 'battle with 3 ships');
 // a diagonal gap leaks
 const s2 = F.newGame(1); F.pickHome(s2, 0);
-s2.walls[F.idx(0, 6)] = 0; F.territory(s2);
+s2.walls[F.idx(1, 6)] = 0; F.territory(s2);
 ok(s2.area === 0 && !s2.forts[0].alive, 'corner hole opens the fort');
-s2.walls[F.idx(0, 6)] = 1; s2.walls[F.idx(3, 6)] = 0; F.territory(s2);
+s2.walls[F.idx(1, 6)] = 1; s2.walls[F.idx(4, 6)] = 0; F.territory(s2);
 ok(s2.area === 0, 'side hole opens the fort');
 // repairing with a piece closes it again
 s2.phase = 'repair'; s2.piece = [[0, 0]]; s2.next = [[0, 0]];
 ok(!F.placePiece(s2, 3, 2), 'cannot build on the river');
-ok(!F.placePiece(s2, 2, 8), 'cannot build on the fort');
-ok(F.placePiece(s2, 3, 6) && s2.area === 16 && s2.forts[0].alive, 'piece closes the wall');
-ok(!F.canPlace(s2, [[0, 0]], 3, 6), 'cannot build on a wall');
+ok(!F.placePiece(s2, 3, 8), 'cannot build on the fort');
+ok(F.placePiece(s2, 4, 6) && s2.area === 16 && s2.forts[0].alive, 'piece closes the wall');
+ok(!F.canPlace(s2, [[0, 0]], 4, 6), 'cannot build on a wall');
 // rotation keeps the cell count and stays at the origin
 const L = [[0, 0], [1, 0], [2, 0], [0, 1]], Lr = F.rotate(L);
 ok(Lr.length === 4 && Math.min(...Lr.map(p => p[0])) === 0 && Math.min(...Lr.map(p => p[1])) === 0, 'rotate normalises');
@@ -74,10 +74,10 @@ ok(g.over, 'an unattended game ends');
   ok(cl && cl.cells.length === 16 && cl.forts[0] === 1, 'closed event lists the gained squares and the fort: ' + (cl && cl.cells.length));
 }
 // ---- fire is refused once the clock is out ----
-{ const g = F.newGame(2); F.pickHome(g, 0); F.placeCannon(g, 1, 7); g.phase = 'battle'; g.left = 0; ok(!F.fire(g, 5, 1), 'no shot after the battle clock runs out'); }
+{ const g = F.newGame(2); F.pickHome(g, 0); F.placeCannon(g, 2, 7); g.phase = 'battle'; g.left = 0; ok(!F.fire(g, 5, 1), 'no shot after the battle clock runs out'); }
 // ---- lead: aims ahead of a moving ship ----
 {
-  const g = F.newGame(2); F.pickHome(g, 0); F.placeCannon(g, 1, 7); g.phase = 'battle'; g.left = 10;
+  const g = F.newGame(2); F.pickHome(g, 0); F.placeCannon(g, 2, 7); g.phase = 'battle'; g.left = 10;
   const sp = { x: 5, y: 1.5, vx: 1 }; const L1 = F.lead(g, sp);
   ok(L1 && L1.x > 5.5 && L1.x < 7.5 && Math.abs(L1.y - 1.5) < 1e-9, 'lead aims ahead: ' + JSON.stringify(L1));
   g.ships = [{ id: 50, x: 5, y: 1.5, vx: 1, hp: 1, max: 1, cd: 99, sink: 0, type: 'boat1' }];
@@ -107,7 +107,7 @@ ok(g.over, 'an unattended game ends');
   // round 5: two rafts, round 7+: three
   const k = F.newGame(4); F.pickHome(k, 0); k.round = 7; k.left = 0; F.step(k, 0.1); ok(k.rafts.length === 3, 'three rafts by round 7');
   // a raft can be sunk on the water
-  const m = F.newGame(4); F.pickHome(m, 0); F.placeCannon(m, 1, 7); m.round = 3; m.left = 0; F.step(m, 0.1); m.ships = []; m.left = 50;
+  const m = F.newGame(4); F.pickHome(m, 0); F.placeCannon(m, 2, 7); m.round = 3; m.left = 0; F.step(m, 0.1); m.ships = []; m.left = 50;
   const rf = m.rafts[0]; rf.delay = 0; rf.y = 2; rf.vy = 0; m.cannons.forEach(q => q.cd = 0); F.fire(m, rf.x, rf.y); const e5 = []; for (let i = 0; i < 30; i++) F.step(m, 0.1, e5);
   ok(e5.some(e => e.e === 'raftsunk'), 'a raft can be sunk before it lands');
 }
@@ -124,5 +124,7 @@ ok(g.over, 'an unattended game ends');
   ok(g.left <= 1.5 && ev.some(e => e.e === 'clear'), 'battle winds down when the river is clear: ' + g.left.toFixed(2)); }
 { const g = F.newGame(6); F.pickHome(g, 0); g.round = 3; g.left = 0; F.step(g, 0.1); g.ships = []; const ev = []; F.step(g, 0.1, ev);
   ok(g.left > 10 && !ev.some(e => e.e === 'clear'), 'not while a raft is still to come'); }
+// ---- every home ring stays inside the map with a free column outside it ----
+F.newGame(1).forts.forEach((f, i) => { const g = F.newGame(1); F.pickHome(g, i); let minC = 99, maxC = -1; for (let k = 0; k < F.COLS * F.ROWS; k++) if (g.walls[k]) { minC = Math.min(minC, k % F.COLS); maxC = Math.max(maxC, k % F.COLS); } ok(minC >= 1 && maxC <= F.COLS - 2 && g.area === 16, 'ring ' + i + ' clear of the edges: ' + minC + '..' + maxC); });
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

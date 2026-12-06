@@ -43,7 +43,7 @@
       pc = F.rotate(pc);
     }
     if (bestP) return bestP;
-    // nothing useful: stack it in a tidy pile far from home (outside your ground) so the next piece comes up
+    // nothing useful: drop it far from home, apart from other walls, (outside your ground) so the next piece comes up
     var ringSet = {}; ring.forEach(function (i) { ringSet[i] = 1; }); var spot = null, sv = -1e9, pc2 = s.piece;
     for (var rr = 0; rr < 4; rr++) {
       for (var r3 = F.WATER; r3 < F.ROWS; r3++) for (var c3 = 0; c3 < F.COLS; c3++) {
@@ -55,7 +55,7 @@
           d += Math.max(Math.abs(cc - home.c - 0.5), Math.abs(r - home.r - 0.5));
         });
         if (!ok) continue;
-        var v2 = adj * 2 + d * 1.0 / pc2.length - (r3 < F.WATER + 2 ? 6 : 0);
+        var v2 = d * 1.0 / pc2.length - adj * 0.4 - (r3 < F.WATER + 2 ? 6 : 0); // far away and thin, not a solid blob
         if (v2 > sv) { sv = v2; spot = { rot: rr, c: c3, r: r3, dump: true }; }
       }
       pc2 = F.rotate(pc2);

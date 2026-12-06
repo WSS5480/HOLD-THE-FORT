@@ -6,7 +6,7 @@
 })(this, function () {
   'use strict';
   var COLS = 14, ROWS = 20, WATER = 4; // rows 0..3 are river
-  var FORTS = [{ c: 2, r: 8 }, { c: 10, r: 7 }, { c: 6, r: 15 }];
+  var FORTS = [{ c: 3, r: 8 }, { c: 9, r: 7 }, { c: 6, r: 15 }]; // rings stay one column clear of the map edges
   var T = { cannons: 12, battle: 18, repair: 24 };
   // landing rafts (from round 3): drift down the river to a telegraphed spot on the bank and land raiders who knock out wall blocks
   var RAFT = { from: 3, vy: 0.42, crew: 2, walk: 0.9, dig: 3.0, reach: 0.8, pts: 50, raiderPts: 25 };

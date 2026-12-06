@@ -160,12 +160,14 @@
     g.clear(); g.fillStyle(0x000000, 0.35); g.fillRoundedRect(x - w / 2, y - h / 2, w, h, 12);
     var pu = 0.5 + 0.5 * Math.sin(this.gt * 4); g.lineStyle(2, 0xffd890, 0.35 + 0.35 * pu * (this.drag ? 0 : 1)); g.strokeRoundedRect(x - w / 2, y - h / 2, w, h, 12);
     var pc = s.piece || [], pw = 0, phh = 0; pc.forEach(function (p) { pw = Math.max(pw, p[0] + 1); phh = Math.max(phh, p[1] + 1); });
-    var size = Math.min(30, (w - 16) / Math.max(pw, 1), (h - 14) / Math.max(phh, 1) / 0.95);
-    this.layoutPiece(this.trayBlocks, pc, x, y + 4, size, this.trayK);
-    var ang = this.trayRot ? this.trayRot.a : 0, ca = Math.cos(ang), sa = Math.sin(ang), cy = y + 4;
-    this.trayBlocks.forEach(function (b) { if (!b.visible) return; b.setScale(b.scaleX * (1 + 0.02 * pu), b.scaleY * (1 + 0.02 * pu)); if (ang) { var dx = b.x - x, dy = b.y - cy; b.setPosition(x + dx * ca - dy * sa, cy + dx * sa + dy * ca).setRotation(ang); } else b.setRotation(0); });
+    var size = Math.min(30, (w - 16) / Math.max(pw, 1), (h - 12) / (Math.max(phh, 1) + this.wallK - 1));
+    this.layoutPiece(this.trayBlocks, pc, x, y + size * (this.wallK - 1) / 2, size, Math.max(this.trayK, this.drag && this.drag.fromTray ? 0.28 : 0));
+    var ang = this.trayRot ? this.trayRot.a : 0, ca = Math.cos(ang), sa = Math.sin(ang), cy = y + size * (this.wallK - 1) / 2;
+    var pop = 1 + 0.02 * pu + (this.trayPop || 0) * 0.35;
+    this.trayBlocks.forEach(function (b) { if (!b.visible) return; b.setScale(b.scaleX * pop, b.scaleY * pop); if (ang) { var dx = b.x - x, dy = b.y - cy; b.setPosition(x + dx * ca - dy * sa, cy + dx * sa + dy * ca).setRotation(ang); } else b.setRotation(0); });
     var nx = s.next || [], nw = 0, nh = 0; nx.forEach(function (p) { nw = Math.max(nw, p[0] + 1); nh = Math.max(nh, p[1] + 1); });
-    this.layoutPiece(this.nextBlocks, nx, this.nextX, this.botH / 2 + 20, Math.min(15, 54 / Math.max(nw, nh)), 0.85, 0xd8d0c0);
+    var ns = Math.min(14, 50 / Math.max(nw, nh + this.wallK - 1));
+    this.layoutPiece(this.nextBlocks, nx, this.nextX, this.botH / 2 + 20 + ns * (this.wallK - 1) / 2, ns, 0.85, 0xd8d0c0);
   };
 
   // ======================================================================= banners (stack, pop, drift up)

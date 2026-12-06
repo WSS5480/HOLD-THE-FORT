@@ -45,7 +45,7 @@
       this.TOP = clamp(Math.round(VH * 0.068), 48, 60);
       this.BOT = clamp(Math.round(VH * 0.15), 100, 132);
       var avH = VH - this.TOP - this.BOT - 6;
-      var ux = VW / F.COLS, uy = Math.min(ux * 1.1, avH / F.ROWS);
+      var ux = VW * 0.935 / F.COLS, uy = Math.min(ux * 1.1, avH / F.ROWS); // inset: painted ground shows past every ring
       if (uy < ux * 0.84) ux = uy / 0.84;
       this.ux = ux; this.uy = uy; this.bw = ux * F.COLS; this.bh = uy * F.ROWS;
       this.bx0 = (VW - this.bw) / 2; this.by0 = this.TOP + 4 + Math.max(0, (avH - this.bh) / 2);

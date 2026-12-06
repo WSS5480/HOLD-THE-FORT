@@ -54,7 +54,7 @@
     this.SH.cannon = this.cutSheet('s_cannon', 4, 3); this.SH.bandits = this.cutSheet('s_bandits', 4, 3);
     // walls are autotiled from the painted block: sand top + timber cap on every exposed edge + adobe/stone face on the
     // south side, so a ring reads as one continuous rampart instead of a row of crates (see wallTex)
-    this.wallH = 0.72; this.wallM = 0.3; this.wallK = 1 + this.wallH + this.wallM; this.wallTexs = {};
+    this.wallH = 0.8; this.wallM = 0.34; this.wallK = 1 + this.wallH + this.wallM; this.wallTexs = {};
     this.wallKey = this.wallTex(15, 0);
     this.rubbleKey = painted('rubble') ? 'a_rubble' : 'rubble';
     this.craterKey = painted('crater') ? 'a_crater' : 'crater';
@@ -77,6 +77,7 @@
       var g = c.createLinearGradient(0, 0, 0, 34); g.addColorStop(0, '#2f6fc8'); g.addColorStop(1, '#173f88'); c.fillStyle = g; c.fillRect(0, 0, 48, 34);
       c.fillStyle = '#ffd24a'; TEX.star(c, 20, 17, 11, 4.6, 5); c.fill(); c.fillStyle = 'rgba(255,255,255,0.18)'; c.fillRect(0, 0, 48, 4); c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(0, 30, 48, 4);
     });
+    TEX.mk(this, 'wsh', 40, 40, function (c) { c.filter = 'blur(5px)'; c.fillStyle = 'rgba(0,0,0,0.9)'; c.fillRect(8, 8, 24, 24); });
     TEX.mk(this, 'px', 4, 4, function (c) { c.fillStyle = '#fff'; c.fillRect(0, 0, 4, 4); });
     TEX.mk(this, 'cross', 96, 96, function (c) {
       c.strokeStyle = 'rgba(0,0,0,0.55)'; c.lineWidth = 7; c.beginPath(); c.arc(48, 48, 30, 0, TAU); c.stroke();
@@ -114,7 +115,7 @@
     this.terrG = this.add.graphics(); L.terr.add(this.terrG); this.terrSig = '';
     this.gridG = this.add.graphics(); L.terr.add(this.gridG); this.drawGrid(); this.gridG.setAlpha(0);
     this.ghostG = this.add.graphics(); L.top.add(this.ghostG);
-    this.ringG = this.add.graphics(); L.fx.add(this.ringG);
+    this.ringG = this.add.graphics(); L.top.add(this.ringG); // reload rings sit above every smoke and flash
     this.markG = this.add.graphics(); L.low.add(this.markG);
     // particles (Rio's set, plus water)
     function em(layer, tex, cfg) { var e = sc.add.particles(0, 0, tex, Object.assign({ emitting: false }, cfg)); layer.add(e); return e; }
@@ -123,7 +124,7 @@
       spark: em(L.fx, 'spark', { lifespan: { min: 180, max: 480 }, speed: { min: 140, max: 420 }, angle: { min: 0, max: 360 }, scaleX: { start: 0.9, end: 0.1 }, scaleY: { start: 0.8, end: 0.3 }, rotate: velRot, gravityY: 260, tint: [0xfff1b0, 0xffc040, 0xff8a20, 0xffffff], blendMode: ADD, maxParticles: 260 }),
       ember: em(L.fx, 'dot', { lifespan: { min: 500, max: 1300 }, speed: { min: 50, max: 210 }, angle: { min: 0, max: 360 }, gravityY: -40, scale: { start: 0.55, end: 0 }, tint: [0xffc040, 0xff8a20, 0xffe080], blendMode: ADD, maxParticles: 160 }),
       fire: em(L.fx, 'soft', { lifespan: { min: 280, max: 620 }, speedY: { min: -70, max: -30 }, speedX: { min: -12, max: 12 }, scale: { start: 0.42, end: 0.05 }, alpha: { start: 0.9, end: 0 }, tint: [0xffd36a, 0xff8a24, 0xff5a10], blendMode: ADD, maxParticles: 260 }),
-      smoke: em(L.smoke, 'smoke', { lifespan: { min: 1200, max: 2600 }, speed: { min: 6, max: 30 }, angle: { min: 200, max: 340 }, scale: { start: 0.3, end: 1.15 }, alpha: { start: 0.55, end: 0 }, rotate: { min: 0, max: 360 }, tint: [0x2c2622, 0x4a4038, 0x5e544a], maxParticles: 220 }),
+      smoke: em(L.smoke, 'smoke', { lifespan: { min: 700, max: 1500 }, speedX: { min: 10, max: 34 }, speedY: { min: -30, max: -8 }, scale: { start: 0.26, end: 0.95 }, alpha: { start: 0.42, end: 0 }, rotate: { min: 0, max: 360 }, tint: [0x6a625a, 0x8a8278, 0xa49c90], maxParticles: 200 }),
       steam: em(L.smoke, 'smoke', { lifespan: { min: 1400, max: 2400 }, speedY: { min: -26, max: -12 }, speedX: { min: 6, max: 16 }, scale: { start: 0.14, end: 0.7 }, alpha: { start: 0.5, end: 0 }, rotate: { min: 0, max: 360 }, tint: [0x3a3430, 0x55504a], maxParticles: 160 }),
       dust: em(L.smoke, 'smoke', { lifespan: { min: 500, max: 1100 }, speed: { min: 20, max: 90 }, angle: { min: 0, max: 360 }, scale: { start: 0.16, end: 0.55 }, alpha: { start: 0.55, end: 0 }, rotate: { min: 0, max: 360 }, tint: [0xc9a46c, 0xb08a58, 0xd8bb88], maxParticles: 260 }),
       debris: em(L.fx, 'debris', { frame: [0, 1, 2, 3], lifespan: { min: 500, max: 1000 }, speed: { min: 150, max: 340 }, angle: { min: 200, max: 340 }, gravityY: 560, rotate: { start: 0, end: 720 }, scale: { min: 0.6, max: 1.2 }, alpha: { start: 1, end: 0.6 }, maxParticles: 200 }),
@@ -145,48 +146,89 @@
     // forts
     this.fortV = F.newGame(1).forts.map(function (f, i) { return new FortView(sc, i, f); });
   };
-  // one wall tile for a neighbour mask (1 N, 2 E, 4 S, 8 W = that side is open) and a variant; drawn at device resolution
+  // one wall tile for a neighbour mask (1 N, 2 E, 4 S, 8 W = that side is open) and a variant; drawn at 2x.
+  // Three-quarter stone rampart: the cell's footprint is the walkway (raised by wallH), open edges carry a raised stone
+  // parapet with merlons that throw small shadows on the walkway, the south side shows a tall coursed-stone face, and open
+  // east/west ends show a dark side. Block seams always fall on the tile edges, so runs and corners join without a break.
   W.wallTex = function (mask, v) {
     var key = 'wt_' + mask + '_' + v; if (this.textures.exists(key)) return key;
-    var Q = 2, ux = this.ux, uy = this.uy, TW = Math.ceil(ux * Q), MH = Math.ceil(uy * this.wallM * Q), top = Math.ceil(uy * Q), TH = MH + Math.ceil(uy * (1 + this.wallH) * Q);
-    var src = this.textures.get('a_wall').getSourceImage(), pt = painted('wall');
-    var sand = pt ? [62 + v * 6, 24, 60, 22] : [0, 0, 96, 96], face = pt ? [84 + (v % 2) * 4, 92, 96, 58] : [0, 0, 96, 96];
+    var Q = 2, ux = this.ux, uy = this.uy, TW = Math.ceil(ux * Q), top = Math.round(uy * Q), FH = Math.round(uy * this.wallH * Q);
+    var pH = Math.round(uy * 0.15 * Q), mH = Math.round(uy * 0.19 * Q), HEAD = pH + mH, TH = HEAD + top + FH, bd = Math.max(4, Math.round(TW * 0.2));
+    var src = this.textures.get('a_wall').getSourceImage(), pt = painted('wall'), R = rngT(mask * 31 + v * 7 + 3);
+    var faceSrc = pt ? [84, 92, 96, 58] : [0, 0, 96, 96], sandSrc = pt ? [62 + v * 6, 24, 60, 22] : [0, 0, 96, 96];
     TEX.mk(this, key, TW, TH, function (c) {
-      c.translate(0, MH); var FH = TH - MH - top;
-      // south face: adobe with loopholes over a stone footing, shaded under the cap
-      c.drawImage(src, face[0], face[1], face[2], face[3], 0, top - 2, TW, FH + 2);
-      var g = c.createLinearGradient(0, top, 0, top + FH); g.addColorStop(0, 'rgba(20,10,4,0.6)'); g.addColorStop(0.22, 'rgba(20,10,4,0.12)'); g.addColorStop(1, 'rgba(10,5,2,0.5)'); c.fillStyle = g; c.fillRect(0, top, TW, FH);
-      // top: rammed adobe walk, a shade darker and warmer than the prairie so walls stand out, lit from the upper left
-      c.drawImage(src, sand[0], sand[1], sand[2], sand[3], 0, 0, TW, top);
-      var g2 = c.createLinearGradient(0, 0, TW, top); g2.addColorStop(0, 'rgba(120,60,20,0.16)'); g2.addColorStop(1, 'rgba(70,32,10,0.34)'); c.fillStyle = g2; c.fillRect(0, 0, TW, top);
-      var b = Math.max(3, Math.round(TW * 0.14));
-      function beam(x, y, w, h, vert) {
-        var gr = vert ? c.createLinearGradient(x, 0, x + w, 0) : c.createLinearGradient(0, y, 0, y + h);
-        gr.addColorStop(0, '#8a6038'); gr.addColorStop(0.45, '#6a4424'); gr.addColorStop(1, '#3a2210'); c.fillStyle = gr; c.fillRect(x, y, w, h);
-        c.fillStyle = 'rgba(255,220,170,0.25)'; if (vert) c.fillRect(x, y, 1.5, h); else c.fillRect(x, y, w, 1.5);
-        c.fillStyle = '#1e1208'; var n = Math.max(1, Math.round((vert ? h : w) / (TW * 0.6)));
-        for (var i = 0; i < n; i++) { var t = (i + 0.5) / n; c.beginPath(); c.arc(vert ? x + w / 2 : x + w * t, vert ? y + h * t : y + h / 2, Math.max(1, b * 0.18), 0, Math.PI * 2); c.fill(); }
+      c.translate(0, HEAD);
+      // --- coursed stone, used for the south face and the parapet fronts
+      function stone(x, y, w, h, courses, dark) {
+        c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
+        c.drawImage(src, faceSrc[0], faceSrc[1], faceSrc[2], faceSrc[3], x, y, w, h);
+        c.fillStyle = 'rgba(70,52,36,0.55)'; c.fillRect(x, y, w, h); // pull the painting toward weathered limestone
+        var ch = h / courses;
+        for (var k = 0; k < courses; k++) {
+          var yy = y + k * ch, n = 2 + ((k + v) % 2), cuts = [0], i;
+          for (i = 1; i < n; i++) cuts.push(Math.round(w * (i / n + (R() - 0.5) * 0.18)));
+          cuts.push(w);
+          for (i = 0; i < n; i++) {
+            var bx = x + cuts[i], bw = cuts[i + 1] - cuts[i], t = 150 + R() * 50 | 0;
+            c.fillStyle = 'rgba(' + t + ',' + (t * 0.86 | 0) + ',' + (t * 0.68 | 0) + ',0.5)'; c.fillRect(bx + 1, yy + 1, bw - 2, ch - 2);
+            c.fillStyle = 'rgba(255,240,215,0.32)'; c.fillRect(bx + 1, yy + 1, bw - 2, Math.max(1, ch * 0.14)); // lit top lip
+            c.fillStyle = 'rgba(30,18,8,0.35)'; c.fillRect(bx + 1, yy + ch - Math.max(1.5, ch * 0.16), bw - 2, Math.max(1.5, ch * 0.16));
+            c.fillStyle = 'rgba(28,18,10,0.9)'; c.fillRect(bx, yy, 1.5, ch); // mortar
+          }
+          c.fillStyle = 'rgba(28,18,10,0.9)'; c.fillRect(x, yy, w, 1.5);
+        }
+        var g = c.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, 'rgba(0,0,0,' + (dark ? 0.1 : 0.0) + ')'); g.addColorStop(1, 'rgba(15,8,2,' + (dark ? 0.55 : 0.42) + ')'); c.fillStyle = g; c.fillRect(x, y, w, h);
+        c.restore();
       }
-      // crenels: two adobe merlons per open north/south edge (front face + lit top), so the rampart has a parapet
-      function merlon(x, w, base) {
-        var h = MH * 0.95, tf = h * 0.32;
-        c.drawImage(src, face[0] + 10, face[1] + 2, 30, 26, x, base - h + tf, w, h - tf);
-        c.fillStyle = 'rgba(30,14,4,0.35)'; c.fillRect(x, base - h + tf, w, h - tf);
-        c.drawImage(src, sand[0], sand[1], 20, 10, x, base - h, w, tf);
-        c.fillStyle = 'rgba(255,230,190,0.2)'; c.fillRect(x, base - h, w, 1.5);
-        c.fillStyle = 'rgba(15,8,3,0.55)'; c.fillRect(x + w - 1.5, base - h, 1.5, h);
+      function slab(x, y, w, h, lite) { // a lit stone top
+        c.fillStyle = lite ? '#d9c39c' : '#c4ab84'; c.fillRect(x, y, w, h);
+        c.drawImage(src, sandSrc[0], sandSrc[1], sandSrc[2] * 0.5, sandSrc[3], x, y, w, h); c.fillStyle = 'rgba(235,215,180,0.45)'; c.fillRect(x, y, w, h);
+        c.fillStyle = 'rgba(255,248,230,0.55)'; c.fillRect(x, y, w, 1.5); c.fillRect(x, y, 1.5, h);
+        c.strokeStyle = 'rgba(40,24,10,0.55)'; c.lineWidth = 1; c.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
       }
-      if (mask & 1) beam(0, 0, TW, b, false);
-      if (mask & 4) beam(0, top - b, TW, b, false);
-      if (mask & 8) beam(0, 0, b, top, true);
-      if (mask & 2) beam(TW - b, 0, b, top, true);
-      var mw = TW * 0.3;
-      if (mask & 1) { merlon(TW * 0.1, mw, b * 0.7); merlon(TW * 0.6, mw, b * 0.7); }
-      if (mask & 4) { merlon(TW * 0.1, mw, top - b * 0.3); merlon(TW * 0.6, mw, top - b * 0.3); }
-      c.fillStyle = 'rgba(15,8,3,0.6)'; c.fillRect(0, top - 1, TW, 2);
+      // --- south face: tall coursed stone with a darker footing and the cap's shadow line
+      stone(0, top, TW, FH, 3, false);
+      c.fillStyle = 'rgba(20,12,6,0.55)'; c.fillRect(0, top + FH - Math.max(2, FH * 0.1), TW, Math.max(2, FH * 0.1));
+      // --- walkway: packed earth, darker than the prairie, darkest along its inner edges
+      c.fillStyle = '#6e5236'; c.fillRect(0, 0, TW, top);
+      c.globalAlpha = 0.5; c.drawImage(src, sandSrc[0], sandSrc[1], sandSrc[2], sandSrc[3], 0, 0, TW, top); c.globalAlpha = 1;
+      c.fillStyle = 'rgba(60,38,20,0.35)'; c.fillRect(0, 0, TW, top);
+      // --- parapets on open edges (raised by pH), merlons on top (raised by mH more), shadows cast to the south-east
+      var shw = Math.max(3, Math.round(TW * 0.12));
+      function sh(x, y, w, h) { c.fillStyle = 'rgba(15,8,2,0.42)'; c.fillRect(x, y, w, h); }
+      if (mask & 1) sh(0, bd, TW, shw);
+      if (mask & 8) sh(bd, 0, shw, top);
+      // west/east parapets (back to front so the corners overlap right)
+      function sideRail(x) { slab(x, -pH, bd, top, true); stone(x, top - pH, bd, pH, 1, true); }
+      function merlonsH(y0) { // two merlons along a north/south rail whose top face starts at y0
+        [[0.08, 0.36], [0.56, 0.36]].forEach(function (m) {
+          var x = Math.round(TW * m[0]), w = Math.round(TW * m[1]);
+          sh(x + w, y0 - mH + 2, 2.5, bd + mH - 2);
+          slab(x, y0 - mH, w, bd, true); stone(x, y0 - mH + bd, w, mH, 1, true);
+        });
+      }
+      function merlonsV(x0) {
+        [[0.1, 0.32], [0.58, 0.32]].forEach(function (m) {
+          var y = Math.round(top * m[0]), h = Math.round(top * m[1]);
+          slab(x0, y - pH - mH, bd, h, true); stone(x0, y - pH - mH + h, bd, mH, 1, true);
+        });
+      }
+      if (mask & 1) { slab(0, -pH, TW, bd, true); stone(0, bd - pH, TW, pH, 1, true); }
+      if (mask & 8) sideRail(0);
+      if (mask & 2) sideRail(TW - bd);
+      if (mask & 1) merlonsH(-pH);
+      if (mask & 8) merlonsV(0);
+      if (mask & 2) merlonsV(TW - bd);
+      if (mask & 4) { slab(0, top - bd - pH, TW, bd, true); stone(0, top - pH, TW, pH, 1, true); merlonsH(top - bd - pH); }
+      // --- open east/west ends: the outer side of the wall in shade, full height
+      if (mask & 8) { var g1 = c.createLinearGradient(0, 0, Math.max(3, TW * 0.08), 0); g1.addColorStop(0, 'rgba(10,6,2,0.75)'); g1.addColorStop(1, 'rgba(10,6,2,0)'); c.fillStyle = g1; c.fillRect(0, -pH, Math.max(3, TW * 0.08), top + FH + pH); }
+      if (mask & 2) { var g2 = c.createLinearGradient(TW, 0, TW - Math.max(3, TW * 0.1), 0); g2.addColorStop(0, 'rgba(10,6,2,0.85)'); g2.addColorStop(1, 'rgba(10,6,2,0)'); c.fillStyle = g2; c.fillRect(TW - Math.max(3, TW * 0.1), -pH, Math.max(3, TW * 0.1), top + FH + pH); }
+      // crisp line where the walkway meets the face
+      c.fillStyle = 'rgba(15,8,3,0.7)'; c.fillRect(0, top - 1, TW, 2);
     });
     return key;
   };
+  function rngT(seed) { var a = seed >>> 0; return function () { a = (a + 0x6D2B79F5) >>> 0; var t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   W.wallMask = function (i) {
     var c = i % F.COLS, r = (i - c) / F.COLS, has = this.wallV;
     return (r > 0 && has.get(i - F.COLS) ? 0 : 1) | (c < F.COLS - 1 && has.get(i + 1) ? 0 : 2) | (r < F.ROWS - 1 && has.get(i + F.COLS) ? 0 : 4) | (c > 0 && has.get(i - 1) ? 0 : 8);
@@ -272,7 +314,7 @@
     this.wallV.set(i, w);
     var img = this.add.image(x, y, this.wallTex(this.wallMask(i), v)).setOrigin(0.5, 1).setDisplaySize(ux + 0.6, uy * this.wallK).setDepth(y);
     img.setTint(hexLerp(0xffffff, 0xe8d8c0, hash(i * 3 + 1))); this.L.units.add(img);
-    var sh = this.add.image(x + ux * 0.32, y + uy * 0.08, 'shadow').setDisplaySize(ux * 1.5, uy * 0.8).setAlpha(0.5); this.L.low.add(sh);
+    var sh = this.add.image(x + ux * 0.28, y + uy * 0.16, 'wsh').setDisplaySize(ux * 1.25, uy * 0.62).setAlpha(0.42); this.L.low.add(sh);
     w.img = img; w.sh = sh; w.bs = [img.scaleX, img.scaleY];
     var rub = this.rubV.get(i); if (rub) { this.tweens.add({ targets: rub, alpha: 0, duration: 200, onComplete: function () { rub.destroy(); } }); this.rubV.delete(i); }
     var q = this.dropQ[i];
@@ -283,7 +325,7 @@
     this.tweens.add({ targets: img, y: y, alpha: 1, duration: 200, delay: q, ease: 'Quad.easeIn', onComplete: function () {
       w.dropping = false; sc.refreshAround(i);
       sc.burst('dust', 5, x, y - uy * 0.1); sc.tweens.add({ targets: img, scaleY: w.bs[1] * 0.82, scaleX: w.bs[0] * 1.06, duration: 60, yoyo: true, ease: 'Quad.easeOut' });
-      sc.tweens.add({ targets: sh, alpha: 0.5, duration: 120 });
+      sc.tweens.add({ targets: sh, alpha: 0.42, duration: 120 });
       if (!sc.dropSnd || sc.gt - sc.dropSnd > 0.05) { sc.dropSnd = sc.gt; SFX.play('place', (sc.dropN = (sc.dropN || 0) + 1) % 5); }
     } });
     return w;
@@ -357,7 +399,11 @@
         if (title) break;
         if (e.p === 'cannons') { this.banner(s.round === 1 ? 'PLACE CANNONS' : 'ROUND ' + s.round, '#ffe9b0'); if (s.round > 1) this.time.delayedCall(500, function () { sc.banner(s.cannonsLeft ? 'PLACE ' + s.cannonsLeft + ' CANNON' + (s.cannonsLeft === 1 ? '' : 'S') : 'NO ROOM FOR MORE CANNONS', '#ffe9b0'); }); this.say('cannons', 0); }
         if (e.p === 'battle') { this.banner('BATTLE!', '#ff8a4a', true); SFX.play('alarm'); this.say('battle', 0); buzz([30, 30, 30]); }
-        if (e.p === 'repair') { this.banner('REBUILD!', '#9fe0ff', true); this.say('repair', 0); this.hurried = false; }
+        if (e.p === 'repair') {
+          this.banner('REBUILD!', '#9fe0ff', true); this.say('repair', 0); this.hurried = false;
+          // the first piece is in the tray from the first frame of the phase, with a little pop
+          this.trayK = 1; this.trayBlocks.forEach(function (b) { b.setAlpha(1); }); this.trayPop = 1; this.tweens.add({ targets: this, trayPop: 0, duration: 350, ease: 'Back.easeOut' });
+        }
         this.phaseT = 0;
         break;
       case 'fire':
@@ -398,7 +444,8 @@
       case 'hit': break;
       case 'wall':
         var power = e.by === 'raider' ? 0.5 : 1.15;
-        if (e.by !== 'raider') this.explode(this.X(e.x), this.Y(e.y) - uy * 0.3, 0.85, power); else { SFX.play('dig'); this.burst('dust', 8, this.X(e.x), this.Y(e.y)); }
+        if (e.by !== 'raider') this.explode(this.X(e.x), this.Y(e.y) - uy * 0.3, 0.85, power);
+        else { SFX.play('dig'); this.pickPuff(this.X(e.x), this.Y(e.y) - uy * 0.2, 1.4); this.shake(80, 0.0016); }
         SFX.play('crumble');
         if (e.breach && e.breach.length && !title) {
           this.vigRed.setAlpha(0.85); this.tweens.killTweensOf(this.vigRed); this.tweens.add({ targets: this.vigRed, alpha: 0, duration: 900, ease: 'Quad.easeIn' });
@@ -430,6 +477,13 @@
         if (!title) this.gameOver(); else this.time.delayedCall(2500, function () { if (sc.mode === 'title') sc.restartAttract(); });
         break;
     }
+  };
+  // pickaxe strike on a wall: a puff of pale dust and chips where the blade lands
+  W.pickPuff = function (x, y, k) {
+    k = k || 1; var R = this.ux * 0.6 * k;
+    var pf = this.img(this.L.fx, 'smoke').setPosition(x, y).setDisplaySize(R * 0.5, R * 0.4).setTint(0xd8c6a4).setAlpha(0);
+    this.life(pf, 520, { displayWidth: R * 2.2, displayHeight: R * 1.6, y: y - R * 0.6, x: x + R * 0.3 }, 0.75, 0.15, 0, 'Cubic.easeOut');
+    this.burst('stone', Math.round(4 * k), x, y); this.burst('dust', Math.round(5 * k), x, y);
   };
   W.say = function (k, gap) { var n = this.gt; if (gap && this.lastSay[k] && n - this.lastSay[k] < gap) return; this.lastSay[k] = n; SFX.say(k); };
 
@@ -488,11 +542,13 @@
       this.burst('debris', Math.round(6 * power + 3), x, y); this.burst('dust', Math.round(9 * power), x, y + R * 0.2);
       this.decal(this.craterKey, x, y + R * 0.1, R * 1.7, R * 1.15);
     }
-    var np = Math.max(1, Math.round((power > 1.5 ? 7 : 4) * this.fxk));
+    // smoke: dark and thick over the water (wrecks), light dust-grey and short over land so it never buries your own fort
+    var np = Math.max(1, Math.round((power > 1.5 ? 6 : 3) * this.fxk));
     for (i = 0; i < np; i++) {
-      var pa = Math.random() * TAU, pd = Math.random() * R * 0.6, ps = R * (1 + Math.random() * 0.8);
-      var pf = this.img(this.L.smoke, 'puff').setPosition(x + Math.cos(pa) * pd, y + Math.sin(pa) * pd * 0.7).setRotation(Math.random() * TAU).setDisplaySize(ps * 0.4, ps * 0.4).setAlpha(0);
-      this.life(pf, 1800 + Math.random() * 1000, { displayWidth: ps * 2.0, displayHeight: ps * 1.8, y: pf.y - R * (1.1 + Math.random() * 0.8), x: pf.x + R * 0.35, rotation: pf.rotation + 0.6 }, 0.85, 0.1, 70 + i * 35, 'Sine.easeOut');
+      var pa = Math.random() * TAU, pd = Math.random() * R * 0.6, ps = R * (0.9 + Math.random() * 0.7);
+      var pf = this.img(this.L.smoke, onLand ? 'smoke' : 'puff').setPosition(x + Math.cos(pa) * pd, y + Math.sin(pa) * pd * 0.7).setRotation(Math.random() * TAU).setDisplaySize(ps * 0.4, ps * 0.4).setAlpha(0);
+      if (onLand) pf.setTint(i % 2 ? 0xb8ac98 : 0x9a9080);
+      this.life(pf, onLand ? 900 + Math.random() * 500 : 1600 + Math.random() * 900, { displayWidth: ps * 1.9, displayHeight: ps * 1.7, y: pf.y - R * (1.0 + Math.random() * 0.7), x: pf.x + R * (onLand ? 1.1 : 0.4), rotation: pf.rotation + 0.6 }, onLand ? 0.5 : 0.85, 0.12, 50 + i * 30, 'Sine.easeOut');
     }
     this.shake(150 + power * 140, Math.min(0.009, 0.003 * power));
     if (power >= 2) { this.flash.setAlpha(0.2); this.tweens.add({ targets: this.flash, alpha: 0, duration: 220 }); }
@@ -571,6 +627,11 @@
     else { this.px = x + img.displayWidth * 0.06; this.py = this.top - 18; this.pole = sc.add.rectangle(this.px, this.top + 2, 2, 22, 0x2a1a0e).setOrigin(0.5, 1).setDepth(by + 0.1); sc.L.units.add(this.pole); }
     this.fw = Math.max(16, sc.ux * 0.75); this.fh = this.fw * 0.7;
     this.flag = sc.add.rope(this.px + this.fw / 2, this.py + this.fh / 2, 'flag', null, 8, true); this.flag.setScale(this.fw / 48, this.fh / 34).setDepth(by + 0.2); sc.L.units.add(this.flag);
+    // held: warm lamplight in the windows (stronger at dusk). Not held: greyed, with a "?" badge on the empty pole
+    this.win = sc.add.image(x, by - img.displayHeight * 0.32, 'glow').setBlendMode(Phaser.BlendModes.ADD).setTint(0xffa040).setDisplaySize(img.displayWidth * 0.9, img.displayHeight * 0.55).setDepth(by + 0.3).setAlpha(0); sc.L.units.add(this.win);
+    this.qb = sc.add.container(this.px, this.py - 4).setDepth(by + 0.4); sc.L.units.add(this.qb);
+    var qg = sc.add.graphics(); qg.fillStyle(0x1a0e06, 0.8); qg.fillCircle(0, 0, 10); qg.lineStyle(2, 0xd8c8a8, 0.9); qg.strokeCircle(0, 0, 10);
+    this.qb.add([qg, sc.txt(0, 0, '?', 14, { color: '#f0e0c0', st: 0, shadow: false })]); this.qb.setAlpha(0);
     this.reset();
   }
   FortView.prototype.reset = function () {
@@ -613,7 +674,11 @@
     this.flag.setDirty();
     // raised up the pole when you take the fort, lowered when it is breached
     this.flag.setAlpha(Math.min(1, this.flagK * 1.5)).setY(this.py + this.fh / 2 + (1 - this.flagK) * this.fh * 2.2); if (this.pole) this.pole.setAlpha(Math.min(1, this.flagK * 2));
-    if (!picking) this.img.setTint(this.ruined ? 0xd8c0b0 : (this.everHeld || f.alive ? 0xffffff : 0xd8d0c8));
+    var unheld = sc.mode === 'play' && !picking && !f.alive && !this.ruined && !this.everHeld; // never yours yet
+    if (!picking) this.img.setTint(this.ruined ? 0xd8c0b0 : f.alive ? 0xffffff : unheld ? 0x8c8478 : 0xd8d0c8);
+    this.qb.setAlpha(lerp(this.qb.alpha, unheld ? 0.95 : 0, Math.min(1, dt * 5))).setY(this.py - 6 + Math.sin(t * 2.5 + this.i) * 2.5);
+    var lamp = f.alive && !this.dmg ? 0.2 + 0.32 * (sc.dusk || 0) + 0.06 * Math.sin(t * 9 + this.i * 2) + 0.04 * Math.sin(t * 23) : 0;
+    this.win.setAlpha(lerp(this.win.alpha, lamp, Math.min(1, dt * 4)));
     // smoke from a breached or ruined fort
     if (this.dmg && Math.random() < dt * (this.dmg > 1 ? 10 : 4)) sc.P.smoke.emitParticleAt(this.x + (Math.random() - 0.5) * sc.ux * 1.6, this.top + sc.uy * 0.8, 1);
     if (this.dmg > 1 && Math.random() < dt * 12 * sc.fxk) sc.P.fire.emitParticleAt(this.x + (Math.random() - 0.5) * sc.ux * 1.4, this.by - sc.uy * (0.5 + Math.random() * 0.7), 1);
@@ -632,9 +697,10 @@
     var sc = this.sc; this.fireT = 0;
     var ang = Math.atan2(sc.Y(sh.y) - this.y, sc.X(sh.x) - this.x); this.wantRot = clamp(ang + PI / 2, -0.9, 0.9) * 0.45; this.rot = this.wantRot;
     var m = this.muzzle();
-    sc.muzzle(m.x, m.y, ang, 1.6); sc.burst('smoke', 5, m.x, m.y); sc.burst('dust', 4, this.x, this.y);
-    var pf = sc.img(sc.L.smoke, 'puff').setPosition(m.x, m.y).setDisplaySize(sc.ux * 0.6, sc.ux * 0.6).setAlpha(0);
-    sc.life(pf, 1300, { displayWidth: sc.ux * 2.2, displayHeight: sc.ux * 2, y: m.y - sc.ux * 1.2, x: m.x + Math.cos(ang) * sc.ux * 0.8 }, 0.8, 0.1, 0, 'Sine.easeOut');
+    sc.muzzle(m.x, m.y, ang, 1.6); sc.burst('smoke', 2, m.x, m.y); sc.burst('dust', 4, this.x, this.y);
+    // a pale powder puff that rolls forward with the shot and drifts off up-wind, clear of the gun and its reload ring
+    var pf = sc.img(sc.L.smoke, 'smoke').setPosition(m.x, m.y).setDisplaySize(sc.ux * 0.6, sc.ux * 0.6).setAlpha(0).setTint(0xe6ded2);
+    sc.life(pf, 850, { displayWidth: sc.ux * 2.0, displayHeight: sc.ux * 1.7, y: m.y - sc.ux * 1.5, x: m.x + Math.cos(ang) * sc.ux * 0.9 + sc.ux * 0.7 }, 0.55, 0.1, 0, 'Sine.easeOut');
     sc.shake(90, 0.0022); SFX.play('cannon');
   };
   CannonView.prototype.muzzle = function () { return { x: this.x + Math.sin(this.rot) * this.figH * 0.8, y: this.y - this.figH * 0.86 }; };
@@ -781,12 +847,14 @@
 
   // ---- raider: Rio's bandit sheet (faces the viewer): walks to the nearest wall, hacks at it, falls when shot
   function RaiderView(sc, q) {
-    this.sc = sc; this.id = q.id; this.j = ANIM.bandits.f; this.figH = sc.uy * 1.7; this.t = 0; this.phase = 0; this.dirX = -1;
+    this.sc = sc; this.id = q.id; this.j = ANIM.bandits.f; this.figH = sc.uy * 2.15; this.t = 0; this.phase = 0; this.dirX = -1;
     this.leaving = false; this.dead = false; this.dieT = -1; this.fleeT = -1; this.spawn = 0;
     this.x = sc.X(q.x); this.y = sc.Y(q.y);
     this.sh = sc.add.image(0, 0, 'shadow').setDisplaySize(sc.ux * 0.8, sc.uy * 0.3).setAlpha(0.55); sc.L.low.add(this.sh);
+    // a pale rim (a slightly larger flat copy behind) so the dark figures read on the prairie, and a red enemy ring
+    this.rim = sc.add.sprite(this.x, this.y, sc.SH.bandits.key, 0).setTintFill(0xfff0d0).setAlpha(0.7); sc.L.units.add(this.rim);
     this.spr = sc.add.sprite(this.x, this.y, sc.SH.bandits.key, 0); sc.L.units.add(this.spr);
-    this.ring = sc.add.image(0, 0, 'ringthin').setTint(0xff3a20).setDisplaySize(sc.ux * 0.8, sc.uy * 0.32).setAlpha(0.85); sc.L.low.add(this.ring);
+    this.ring = sc.add.image(0, 0, 'ringthick').setTint(0xff2a10).setDisplaySize(sc.ux * 1.1, sc.uy * 0.5).setAlpha(0.9); sc.L.low.add(this.ring);
   }
   RaiderView.prototype.die = function () { if (this.dieT < 0) this.dieT = 0; this.leaving = true; };
   RaiderView.prototype.flee = function () { if (this.fleeT < 0 && this.dieT < 0) this.fleeT = 0; this.leaving = true; };
@@ -799,17 +867,18 @@
     var d = Math.hypot(this.x - lx, this.y - ly); if (Math.abs(this.x - lx) > 0.05) this.dirX = this.x > lx ? 1 : -1;
     var a = 1;
     if (this.dieT >= 0) { this.dieT += dt; fr = j.die[Math.min(3, Math.floor(this.dieT * 9))]; a = this.dieT > 2.2 ? Math.max(0, 1 - (this.dieT - 2.2) / 0.8) : 1; }
-    else if (q && q.dig) { var p = (this.t % 0.55) / 0.55; fr = j.attack[Math.min(3, Math.floor(p * 4))]; if (p < dt / 0.55 * 1.2) { var wx = sc.X(q.wc + 0.5), wy = sc.Y(q.wr + 0.6); sc.burst('dust', 2, wx, wy); sc.burst('stone', 1, wx, wy - sc.uy * 0.3); SFX.play('dig'); } this.dirX = q.wc + 0.5 > q.x ? 1 : -1; }
+    else if (q && q.dig) { var p = (this.t % 0.55) / 0.55; fr = j.attack[Math.min(3, Math.floor(p * 4))]; if (p < dt / 0.55 * 1.2) { var wx = sc.X(q.wc + 0.5) + (this.x < sc.X(q.wc + 0.5) ? -1 : 1) * sc.ux * 0.3, wy = sc.Y(q.wr + 0.7); sc.pickPuff(wx, wy, 0.6); SFX.play('dig'); } this.dirX = q.wc + 0.5 > q.x ? 1 : -1; }
     else { this.phase += d / (sc.uy * 0.32); fr = j.walk[Math.floor(this.phase) % 4]; }
     if (this.fleeT >= 0) { fr = j.walk[Math.floor(this.t * 10) % 4]; a = Math.max(0, 1 - this.fleeT / 0.9); }
     var an = j.anchor[fr], flip = j.aim !== 0 && this.dirX !== j.aim, sc0 = this.figH / j.height;
     var k2 = Math.min(1, this.spawn / 0.35), hop = k2 < 1 ? Math.sin(k2 * PI) * sc.uy * 0.8 : 0;
     this.spr.setFrame(fr).setOrigin((flip ? 192 - an[0] : an[0]) / 192, an[1] / 192).setFlipX(flip).setPosition(this.x, this.y - hop).setScale(sc0).setDepth(this.dieT >= 0 ? this.y - 30 : this.y).setAlpha(a);
-    this.spr.setTint(this.dieT >= 0 && this.dieT > 0.4 ? 0xb8a898 : 0xffffff);
-    this.sh.setPosition(this.x + 2, this.y).setAlpha(0.55 * a); this.ring.setPosition(this.x, this.y).setAlpha(this.dieT >= 0 || this.fleeT >= 0 ? 0 : 0.6 + 0.3 * Math.sin(this.t * 8));
+    this.spr.setTint(this.dieT >= 0 && this.dieT > 0.4 ? 0xb8a898 : 0xfff4ec);
+    var rk = 1.09; this.rim.setFrame(fr).setOrigin(this.spr.originX, this.spr.originY - (rk - 1) * 0.02).setFlipX(flip).setPosition(this.spr.x, this.spr.y + 1).setScale(sc0 * rk).setDepth(this.spr.depth - 0.01).setAlpha(this.dieT >= 0 ? 0 : 0.6 * a);
+    this.sh.setPosition(this.x + 2, this.y).setAlpha(0.55 * a); this.ring.setPosition(this.x, this.y).setAlpha(this.dieT >= 0 || this.fleeT >= 0 ? 0 : 0.65 + 0.3 * Math.sin(this.t * 8));
     if (a <= 0) this.destroy();
   };
-  RaiderView.prototype.destroy = function () { if (this.dead) return; this.dead = true; this.spr.destroy(); this.sh.destroy(); this.ring.destroy(); };
+  RaiderView.prototype.destroy = function () { if (this.dead) return; this.dead = true; this.spr.destroy(); this.rim.destroy(); this.sh.destroy(); this.ring.destroy(); };
 
   // ---- shell: iron ball on an arc with its shadow on the ground and a smoke trail
   function ShellView(sc, sh) {
@@ -828,7 +897,7 @@
     var y = gy - z, sz = sc.ux * (0.36 + 0.22 * Math.sin(k * PI));
     this.img.setPosition(x, y).setDisplaySize(sz, sz).setRotation(k * 8);
     this.shd.setPosition(x, gy + 2).setDisplaySize(sc.ux * (0.5 - 0.25 * Math.sin(k * PI)), sc.ux * 0.22).setAlpha(0.18 + 0.32 * (1 - Math.sin(k * PI)));
-    if (Math.random() < 0.65 * sc.fxk) sc.P.smoke.emitParticleAt(x, y, 1);
+    if (Math.random() < 0.35 * sc.fxk) sc.P.smoke.emitParticleAt(x, y, 1);
   };
   ShellView.prototype.destroy = function () { this.img.destroy(); this.shd.destroy(); };
 
