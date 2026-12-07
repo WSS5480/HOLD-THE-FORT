@@ -536,7 +536,7 @@
     g.fillStyle(0x8a6238, 1); g.fillRoundedRect(-w / 2, -h / 2 + h * 0.42, w, h * 0.58, { tl: 0, tr: 0, bl: 8, br: 8 });
     var k = this.add.sprite(0, h / 2 - cell * 0.6, this.SH.cannon.key, 0).setOrigin(an[0] / 192, an[1] / 192).setScale(cell * 1.6 / j.height); st.add(k);
     var m = this.SH.boat1, boat;
-    if (m) { boat = this.add.sprite(-w / 2 - cell, -h / 2 + h * 0.2, m.key, 0).setRotation(-PI / 2); var b = m.bb[0]; boat.setScale(cell * 2.6 / (b[3] - b[1])); }
+    if (m) { boat = this.add.sprite(-w / 2 - cell, -h / 2 + h * 0.2, m.key, 0).setRotation(PI / 2); var jj = m.j || {}, cc = jj.center || [96, 96]; boat.setOrigin(cc[0] / m.fw, cc[1] / m.fh).setScale(cell * 2.4 / (jj.len || 160)); } // top-down, bow first
     else { boat = this.add.image(-w / 2 - cell, -h / 2 + h * 0.2, 'a_boat1'); boat.setScale(cell * 2.6 / boat.frame.width); }
     st.add(boat);
     var mask = this.add.graphics().setVisible(false); mask.fillRect(st.x - w / 2, st.y - h / 2, w, h); // keep the boat inside the demo frame
@@ -545,7 +545,7 @@
     var cr = this.add.image(0, 0, 'cross').setDisplaySize(cell * 1.4, cell * 1.4).setAlpha(0); st.add(cr);
     var ball = this.add.image(0, 0, 'ball').setDisplaySize(cell * 0.4, cell * 0.4).setVisible(false); st.add(ball);
     timers.push(this.time.delayedCall(1500, function () {
-      var bx = boat.x + cell * 1.1, by = boat.y; cr.setPosition(boat.x, by).setAlpha(1).setScale(cr.scale * 1.3); sc.tweens.add({ targets: cr, scale: cr.scale / 1.3, duration: 200 });
+      var bx = boat.x + cell * 1.5, by = boat.y; cr.setPosition(bx, by).setAlpha(1).setScale(cr.scale * 1.3); sc.tweens.add({ targets: cr, scale: cr.scale / 1.3, duration: 200 });
       k.setFrame(6); SFX.play('cannon'); sc.time.delayedCall(120, function () { k.setFrame(0); });
       var mf = sc.add.image(k.x, k.y - cell * 1.4, 'glow').setBlendMode(Phaser.BlendModes.ADD).setTint(0xffb050).setDisplaySize(cell * 1.6, cell * 1.6); st.add(mf); sc.tweens.add({ targets: mf, alpha: 0, duration: 200 });
       ball.setVisible(true).setPosition(k.x, k.y - cell * 1.4);

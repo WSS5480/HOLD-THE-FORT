@@ -126,5 +126,17 @@ ok(g.over, 'an unattended game ends');
   ok(g.left > 10 && !ev.some(e => e.e === 'clear'), 'not while a raft is still to come'); }
 // ---- every home ring stays inside the map with a free column outside it ----
 F.newGame(1).forts.forEach((f, i) => { const g = F.newGame(1); F.pickHome(g, i); let minC = 99, maxC = -1; for (let k = 0; k < F.COLS * F.ROWS; k++) if (g.walls[k]) { minC = Math.min(minC, k % F.COLS); maxC = Math.max(maxC, k % F.COLS); } ok(minC >= 1 && maxC <= F.COLS - 2 && g.area === 16, 'ring ' + i + ' clear of the edges: ' + minC + '..' + maxC); });
+// ---- boats sail: heading turns smoothly (no instant reversal), stay in the river, keep patrolling ----
+{
+  const sp = { x: 9, y: 1.2, vx: 0.8 }; let maxDa = 0, prevA = null, minY = 9, maxY = -9, minX = 99, maxX = -99, rev = 0, prevCos = 1;
+  for (let i = 0; i < 3600; i++) { F.sail(sp, 1 / 60); if (prevA !== null) maxDa = Math.max(maxDa, Math.abs(Math.atan2(Math.sin(sp.ang - prevA), Math.cos(sp.ang - prevA)))); prevA = sp.ang; minY = Math.min(minY, sp.y); maxY = Math.max(maxY, sp.y); minX = Math.min(minX, sp.x); maxX = Math.max(maxX, sp.x); const c = Math.cos(sp.ang); if (Math.sign(c) !== Math.sign(prevCos) && Math.abs(c) > 0.99) rev++; if (Math.abs(c) > 0.99) prevCos = c; }
+  ok(maxDa < 0.05, 'heading never snaps (max turn per frame ' + maxDa.toFixed(3) + ' rad)');
+  ok(minY >= 0.45 && maxY <= F.WATER - 0.5, 'stays on the river: y ' + minY.toFixed(2) + '..' + maxY.toFixed(2));
+  ok(minX > 0.3 && maxX < F.COLS - 0.3 && rev >= 2, 'patrols bank to bank and turns around: x ' + minX.toFixed(2) + '..' + maxX.toFixed(2) + ', ' + rev + ' turns');
+  const sp2 = { x: 5, y: 2, vx: 0.8 }; F.sail(sp2, 0.1); const s0 = sp2.spd; let slow = 1e9; for (let i = 0; i < 600; i++) { F.sail(sp2, 1 / 60); slow = Math.min(slow, sp2.spd); }
+  ok(slow < s0 * 0.8 && slow > s0 * 0.5, 'eases off into the turn: ' + slow.toFixed(2) + ' of ' + s0.toFixed(2));
+}
+{ const g = F.newGame(3); F.pickHome(g, 0); g.left = 0; F.step(g, 0.1); g.ships[0].sink = 1.0; g.left = 0; g.shots = []; F.step(g, 0.1);
+  for (let i = 0; i < 20; i++) F.step(g, 0.1); ok(g.phase === 'repair' && g.ships.every(q => q.sink <= 0), 'a wreck sunk at the end of a battle is cleared during rebuild'); }
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

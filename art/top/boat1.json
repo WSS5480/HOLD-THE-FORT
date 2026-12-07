@@ -1,0 +1,1 @@
+{"note": "Sternwheeler gunboat, top-down, bow up. Frame px: hull centre, length; stack (smoke), guns (x, y, side: 0 bow swivel, -1 port, 1 starboard), stern (wake/churn).", "center": [98.5, 92.5], "len": 165, "beam": 47, "stack": [97, 95], "guns": [[97, 28, 0]], "stern": 172, "bow": 12, "churn": "paddle", "alpha": 200}

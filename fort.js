@@ -105,9 +105,11 @@
   function startBattle(s) {
     s.phase = 'battle'; s.left = T.battle;
     var want = Math.min(7, 2 + s.round), hp = 2 + Math.floor((s.round - 1) / 3);
+    var kk = 0;
     while (s.ships.length < want) {
-      var left = s.R() < 0.5;
-      s.ships.push({ id: s.nid++, x: left ? -1.5 - s.R() * 3 : COLS + 1.5 + s.R() * 3, y: 0.7 + s.R() * 2.3, vx: (left ? 1 : -1) * (0.55 + s.R() * 0.5 + s.round * 0.03), hp: hp, max: hp, cd: 2 + s.R() * 3, sink: 0, type: hp >= 3 ? 'boat2' : 'boat1' });
+      // staggered entries in separate lanes, so boats arrive one after another instead of in a clump
+      var left = s.R() < 0.5, lane = 0.75 + ((kk * 0.618 + s.R() * 0.15) % 1) * 2.3; kk++;
+      s.ships.push({ id: s.nid++, x: left ? -1.0 - kk * 1.6 - s.R() * 1.2 : COLS + 1.0 + kk * 1.6 + s.R() * 1.2, y: lane, vx: (left ? 1 : -1) * (0.55 + ((kk * 0.37) % 1) * 0.45 + s.R() * 0.08 + s.round * 0.03), /* distinct speeds: no boats steaming in lock-step */ hp: hp, max: hp, cd: 2 + s.R() * 3, sink: 0, type: hp >= 3 ? 'boat2' : 'boat1' });
     }
     s.rafts = []; s.raiders = [];
     if (s.round >= RAFT.from) {
@@ -135,10 +137,44 @@
       if (!best) return null;
       k = best; var ft = 0.45 + bd * 0.075;
       px = t.x + (t.vx || 0) * ft; py = t.y + (t.vy || 0) * ft;
-      if (t.vx) { if (px > COLS - 1.2) px = 2 * (COLS - 1.2) - px; if (px < 1.2) px = 2.4 - px; }
       if (t.vy && py > WATER - 0.35) py = WATER - 0.35;
     }
     return { x: px, y: py, cannon: k.id };
+  }
+  // boats steer like boats: heading + speed, long passes along the river, a wide U-turn (radius TURN_R) before each bank
+  // edge toward the middle of the river, easing off the throttle into the turn and back up out of it. vx/vy are kept
+  // current for lead() and the renderer. A ship with no heading yet takes it from vx (tests and old saves).
+  var TURN_R = 0.75, MIDY = 1.85;
+  function sail(sp, dt, all) {
+    if (sp.ang === undefined) { sp.ang = (sp.vx || 0) >= 0 ? 0 : Math.PI; sp.spd = Math.abs(sp.vx || 0); sp.cruise = sp.spd; sp.turn = 0; sp.turned = 0; }
+    var cs = Math.cos(sp.ang), want = sp.cruise;
+    if (!sp.turn) {
+      var right = cs > 0, edge = right ? COLS - 1.2 - TURN_R * 0.5 : 1.2 + TURN_R * 0.5, dist = right ? edge - sp.x : sp.x - edge;
+      if (dist <= 0 && sp.x > -0.5 && sp.x < COLS + 0.5) {
+        var dy = sp.y < MIDY ? 1 : -1, lo = 0.45, hi = WATER - 0.5;
+        // don't swing across a neighbour: if a boat is close on the side we'd turn toward, turn the other way when it fits
+        if (all && all.some(function (o) { return o !== sp && o.sink <= 0 && Math.abs(o.x - sp.x) < 3 && (o.y - sp.y) * dy > 0 && Math.abs(o.y - sp.y) < 2.2; })) {
+          var y2 = sp.y - dy * 2 * TURN_R; if (y2 >= lo && y2 <= hi) dy = -dy;
+        }
+        sp.turn = right ? dy : -dy; sp.turned = 0;
+      }
+      else if (dist < 1.5 && dist > 0) want = sp.cruise * (0.65 + 0.35 * dist / 1.5); // ease off before the turn
+    }
+    // keep station: ease off behind a boat ahead in the same lane instead of running into it
+    if (all) all.forEach(function (o) {
+      if (o === sp || o.sink > 0 || o.spd === undefined) return;
+      var ahead = (o.x - sp.x) * cs, side = Math.abs(o.y - sp.y);
+      if (ahead > 0 && ahead < 3.6 && side < 0.9) want = Math.min(want, o.spd * (ahead < 2.6 ? 0.7 : 0.95));
+    });
+    if (sp.turn) {
+      want = Math.min(want, sp.cruise * 0.65);
+      var da = Math.min(Math.PI - sp.turned, (sp.spd / TURN_R) * dt);
+      sp.ang += sp.turn * da; sp.turned += da;
+      if (sp.turned >= Math.PI - 1e-6) { sp.ang = Math.cos(sp.ang) > 0 ? 0 : Math.PI; sp.turn = 0; }
+    }
+    sp.spd += (want - sp.spd) * Math.min(1, dt * 1.2);
+    sp.vx = Math.cos(sp.ang) * sp.spd; sp.vy = Math.sin(sp.ang) * sp.spd;
+    sp.x += sp.vx * dt; sp.y = Math.max(0.45, Math.min(WATER - 0.5, sp.y + sp.vy * dt));
   }
   function shipGap(s) { return Math.max(2.0, 4.6 - s.round * 0.3); }
 
@@ -161,14 +197,16 @@
     if (s.over || s.phase === 'pick') return ev;
     s.t += dt; s.left -= dt;
     var i;
+    // between battles the surviving boats keep patrolling (they only shoot in battle)
+    if (s.phase !== 'battle' && !s.shots.length) {
+      for (var w = s.ships.length - 1; w >= 0; w--) { var q0 = s.ships[w]; if (q0.sink > 0) { q0.sink -= dt; if (q0.sink <= 0) s.ships.splice(w, 1); } else sail(q0, dt, s.ships); }
+    }
     if (s.phase === 'battle' || s.shots.length) {
       s.cannons.forEach(function (k) { k.cd = Math.max(0, k.cd - dt); });
       for (i = s.ships.length - 1; i >= 0; i--) {
         var sp = s.ships[i];
         if (sp.sink > 0) { sp.sink -= dt; if (sp.sink <= 0) s.ships.splice(i, 1); continue; }
-        sp.x += sp.vx * dt;
-        if (sp.x > COLS - 1.2 && sp.vx > 0) sp.vx = -sp.vx;
-        if (sp.x < 1.2 && sp.vx < 0) sp.vx = -sp.vx;
+        sail(sp, dt, s.ships);
         if (s.phase !== 'battle') continue;
         sp.cd -= dt;
         if (sp.cd <= 0 && sp.x > 0.5 && sp.x < COLS - 0.5) {
@@ -201,7 +239,7 @@
             if (q.sink > 0 || Math.abs(q.x - sh.x) > 1.25 || Math.abs(q.y - sh.y) > 0.75) return;
             hit = true; q.hp--;
             ev.push({ e: 'shiphit', id: q.id, hp: q.hp, x: q.x, y: q.y });
-            if (q.hp <= 0) { q.sink = 1.2; s.sunk++; s.score += 100; s.stats.boats++; s.stats.boatPts += 100; s.rs.boats++; s.rs.pts += 100; ev.push({ e: 'sunk', id: q.id, x: q.x, y: q.y, type: q.type, pts: 100, last: !s.ships.some(function (o) { return o.sink <= 0; }) && !s.rafts.some(function (o) { return o.sink <= 0 && o.delay <= 0; }) }); }
+            if (q.hp <= 0) { q.sink = 1.2; s.sunk++; s.score += 100; s.stats.boats++; s.stats.boatPts += 100; s.rs.boats++; s.rs.pts += 100; ev.push({ e: 'sunk', id: q.id, x: q.x, y: q.y, type: q.type, pts: 100, last: !s.ships.some(function (o) { return o.sink <= 0; }) && !s.rafts.some(function (o) { return o.sink <= 0 && o.delay <= 0; }) && !s.raiders.length }); }
           });
           s.rafts.forEach(function (q) {
             if (q.sink > 0 || q.delay > 0 || Math.abs(q.x - sh.x) > 0.8 || Math.abs(q.y - sh.y) > 0.6) return;
@@ -325,5 +363,5 @@
 
   return { COLS: COLS, ROWS: ROWS, WATER: WATER, T: T, PIECES: PIECES, newGame: newGame, territory: territory, fortsAlive: fortsAlive, pickHome: pickHome,
     canCannon: canCannon, placeCannon: placeCannon, fire: fire, step: step, canPlace: canPlace, placePiece: placePiece, rotatePiece: rotatePiece, rotate: rotate, idx: idx, startBattle: startBattle,
-    RAFT: RAFT, lead: lead, enclosedForts: enclosedForts, nearestWall: nearestWall, fitsAnywhere: fitsAnywhere, freeSpots: freeSpots };
+    RAFT: RAFT, TURN_R: TURN_R, sail: sail, lead: lead, enclosedForts: enclosedForts, nearestWall: nearestWall, fitsAnywhere: fitsAnywhere, freeSpots: freeSpots };
 });

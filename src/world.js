@@ -112,6 +112,7 @@
     });
     this.riverY = [ry0, ry1];
     // territory wash + grid
+    this.wakeG = this.add.graphics(); L.water.add(this.wakeG); this.trails = [];
     this.terrG = this.add.graphics(); L.terr.add(this.terrG); this.terrSig = '';
     this.gridG = this.add.graphics(); L.terr.add(this.gridG); this.drawGrid(); this.gridG.setAlpha(0);
     this.ghostG = this.add.graphics(); L.top.add(this.ghostG);
@@ -125,12 +126,13 @@
       ember: em(L.fx, 'dot', { lifespan: { min: 500, max: 1300 }, speed: { min: 50, max: 210 }, angle: { min: 0, max: 360 }, gravityY: -40, scale: { start: 0.55, end: 0 }, tint: [0xffc040, 0xff8a20, 0xffe080], blendMode: ADD, maxParticles: 160 }),
       fire: em(L.fx, 'soft', { lifespan: { min: 280, max: 620 }, speedY: { min: -70, max: -30 }, speedX: { min: -12, max: 12 }, scale: { start: 0.42, end: 0.05 }, alpha: { start: 0.9, end: 0 }, tint: [0xffd36a, 0xff8a24, 0xff5a10], blendMode: ADD, maxParticles: 260 }),
       smoke: em(L.smoke, 'smoke', { lifespan: { min: 700, max: 1500 }, speedX: { min: 10, max: 34 }, speedY: { min: -30, max: -8 }, scale: { start: 0.26, end: 0.95 }, alpha: { start: 0.42, end: 0 }, rotate: { min: 0, max: 360 }, tint: [0x6a625a, 0x8a8278, 0xa49c90], maxParticles: 200 }),
-      steam: em(L.smoke, 'smoke', { lifespan: { min: 1400, max: 2400 }, speedY: { min: -26, max: -12 }, speedX: { min: 6, max: 16 }, scale: { start: 0.14, end: 0.7 }, alpha: { start: 0.5, end: 0 }, rotate: { min: 0, max: 360 }, tint: [0x3a3430, 0x55504a], maxParticles: 160 }),
+      steam: em(L.smoke, 'smoke', { lifespan: { min: 1600, max: 2600 }, speedY: { min: -14, max: -4 }, speedX: { min: 14, max: 26 }, scale: { start: 0.14, end: 0.8 }, alpha: { start: 0.42, end: 0 }, rotate: { min: 0, max: 360 }, tint: [0x8a847c, 0xa8a29a, 0x6e6862], maxParticles: 160 }),
       dust: em(L.smoke, 'smoke', { lifespan: { min: 500, max: 1100 }, speed: { min: 20, max: 90 }, angle: { min: 0, max: 360 }, scale: { start: 0.16, end: 0.55 }, alpha: { start: 0.55, end: 0 }, rotate: { min: 0, max: 360 }, tint: [0xc9a46c, 0xb08a58, 0xd8bb88], maxParticles: 260 }),
       debris: em(L.fx, 'debris', { frame: [0, 1, 2, 3], lifespan: { min: 500, max: 1000 }, speed: { min: 150, max: 340 }, angle: { min: 200, max: 340 }, gravityY: 560, rotate: { start: 0, end: 720 }, scale: { min: 0.6, max: 1.2 }, alpha: { start: 1, end: 0.6 }, maxParticles: 200 }),
       stone: em(L.fx, 'chunk', { lifespan: { min: 600, max: 1100 }, speed: { min: 120, max: 300 }, angle: { min: 210, max: 330 }, gravityY: 620, rotate: { start: 0, end: 540 }, scale: { min: 0.45, max: 1.0 }, tint: [0xb8a890, 0x9a8a74, 0xd0c0a0], maxParticles: 200 }),
       drop: em(L.fx, 'dot', { lifespan: { min: 500, max: 900 }, speed: { min: 60, max: 220 }, angle: { min: 230, max: 310 }, gravityY: 520, scale: { start: 0.7, end: 0.2 }, tint: [0xffffff, 0xdff4ff, 0xbfe8ff], alpha: { start: 0.95, end: 0.2 }, maxParticles: 260 }),
-      wake: em(L.water, 'soft', { lifespan: { min: 900, max: 1500 }, speed: { min: 2, max: 10 }, angle: { min: 0, max: 360 }, scale: { start: 0.18, end: 0.62 }, alpha: { start: 0.42, end: 0 }, tint: 0xe8f8ff, maxParticles: 260 }),
+      bubble: em(L.water, 'dot', { lifespan: { min: 300, max: 700 }, speed: { min: 2, max: 8 }, angle: { min: 0, max: 360 }, scale: { start: 0.15, end: 0.5 }, alpha: { start: 0.9, end: 0 }, tint: 0xeaf8ff, maxParticles: 200 }),
+      wake: em(L.water, 'soft', { lifespan: { min: 500, max: 1100 }, speed: { min: 2, max: 14 }, angle: { min: 0, max: 360 }, scale: { start: 0.12, end: 0.42 }, alpha: { start: 0.5, end: 0 }, tint: 0xf2faff, maxParticles: 300 }),
       glint: em(L.water, 'glint', { lifespan: { min: 300, max: 800 }, scale: { start: 0, end: 0.45, ease: 'Sine.easeInOut', yoyo: true }, alpha: { start: 1, end: 0 }, blendMode: ADD, maxParticles: 40, tint: 0xeaffff }),
       gold: em(L.fx, 'glint', { lifespan: { min: 500, max: 1000 }, speedY: { min: -70, max: -25 }, speedX: { min: -20, max: 20 }, scale: { start: 0.6, end: 0 }, rotate: { min: 0, max: 180 }, tint: [0xffe27a, 0xffc230, 0xffffff], blendMode: ADD, maxParticles: 200 })
     };
@@ -255,7 +257,7 @@
     Object.keys(this.P).forEach(function (k) { if (k !== 'glint') sc.P[k].killAll(); });
     this.s = F.newGame(seed); this.s.ev = [];
     this.wallV = new Map(); this.rubV = new Map(); this.canV = new Map(); this.boatV = new Map(); this.raftV = new Map(); this.raidV = new Map(); this.shellV = new Map(); this.teleV = new Map();
-    this.decals = []; this.fires = []; this.dropQ = {}; this.terrSig = ''; this.terrG.clear(); this.sweeps = [];
+    this.decals = []; this.fires = []; this.trails = []; (this.foamPool || []).forEach(function (o) { o.setVisible(false); }); (this.slicks || []).forEach(function (o) { o.destroy(); }); this.slicks = []; this.dropQ = {}; this.terrSig = ''; this.terrG.clear(); this.sweeps = [];
     this.fortV.forEach(function (f) { f.reset(); });
     this.slowT = 0; this.speed = 1; this.freeze = 0; this.lastSunk = -9; this.lastSay = {};
   };
@@ -277,7 +279,7 @@
     this.canV.forEach(function (cv, id) { if (!seen[id]) { cv.destroy(); sc.canV.delete(id); } });
     // boats
     seen = {};
-    s.ships.forEach(function (q) { seen[q.id] = 1; var bv = sc.boatV.get(q.id); if (!bv) { bv = new BoatView(sc, q); sc.boatV.set(q.id, bv); } bv.update(dt, q); });
+    s.ships.forEach(function (q) { seen[q.id] = 1; var bv = sc.boatV.get(q.id); if (!bv && q.sink > 0) return; if (!bv) { bv = new BoatView(sc, q); sc.boatV.set(q.id, bv); } bv.update(dt, q); });
     this.boatV.forEach(function (bv, id) { if (!seen[id] && !bv.leaving) bv.gone(); if (bv.dead) sc.boatV.delete(id); else if (bv.leaving) bv.update(dt, null); });
     // rafts + raiders
     seen = {};
@@ -294,6 +296,7 @@
     // forts
     this.fortV.forEach(function (fv, k) { fv.update(rdt, s.forts[k]); });
     // reload rings
+    this.drawWakes(rdt);
     this.drawRings();
   };
   W.ambient = function (dt) {
@@ -423,19 +426,23 @@
       case 'sunk':
         var sv = this.boatV.get(e.id); if (sv) sv.sink();
         this.explode(this.X(e.x), this.Y(e.y), 1.3, 1.8);
-        this.splash(this.X(e.x), this.Y(e.y), 1.6);
+        this.splash(this.X(e.x), this.Y(e.y), 1.1);
         this.hitStop(0.09);
         if (title) break;
         this.floatText(this.X(e.x), this.Y(e.y) - uy * 0.8, '+' + e.pts, '#ffd24a', 22);
         if (this.gt - this.lastSunk > 5) { this.say('sunk', 0); this.lastSunk = this.gt; }
         buzz([25, 30, 50]);
-        if (e.last && s.left > 1.5) { this.slowT = 1.3; this.zoomBeat(this.X(e.x), this.Y(e.y)); this.time.delayedCall(450, function () { sc.banner('RIVER CLEAR!', '#9fe0ff', true); }); }
+        if (e.last && s.left > 1.5) { this.slowT = 1.3; this.zoomBeat(this.X(e.x), this.Y(e.y)); }
+        this.lastKill = 'boat';
         break;
       case 'raftsunk':
-        var rv = this.raftV.get(e.id); if (rv) rv.sink();
+        var rv = this.raftV.get(e.id); if (rv) rv.sink(); this.lastKill = 'raft';
         this.explode(this.X(e.x), this.Y(e.y), 0.8, 1); this.splash(this.X(e.x), this.Y(e.y), 1.1);
         if (!title) this.floatText(this.X(e.x), this.Y(e.y) - uy * 0.6, '+' + e.pts, '#ffd24a', 18);
         var tv0 = this.teleV.get(e.id); if (tv0) tv0.end();
+        break;
+      case 'clear': // everything is down: name what was last
+        if (!title) { var lk = this.lastKill; this.time.delayedCall(450, function () { sc.banner(lk === 'boat' ? 'RIVER CLEAR!' : 'ALL CLEAR!', '#9fe0ff', true); }); }
         break;
       case 'splash': this.splash(this.X(e.x), this.Y(e.y), 1); break;
       case 'dirt':
@@ -462,7 +469,7 @@
         if (!title) { this.banner('RAIDERS LANDED!', '#ff8a5a'); SFX.play('raider'); buzz([40, 30, 40]); }
         break;
       case 'raiderdown':
-        var dv = this.raidV.get(e.id); if (dv) dv.die();
+        var dv = this.raidV.get(e.id); if (dv) dv.die(); this.lastKill = 'raider';
         this.explode(this.X(e.x), this.Y(e.y), 0.55, 0.7);
         if (!title) this.floatText(this.X(e.x), this.Y(e.y) - uy, '+' + e.pts, '#ffd24a', 16);
         break;
@@ -557,8 +564,8 @@
   W.splash = function (x, y, s) {
     var sc = this, R = this.ux * s;
     for (var i = 0; i < 3; i++) {
-      var col = this.img(this.L.fx, 'spray').setOrigin(0.5, 1).setPosition(x + (i - 1) * R * 0.28, y).setDisplaySize(R * (i === 1 ? 0.9 : 0.55), R * 0.2).setAlpha(0.95);
-      this.tweens.add({ targets: col, displayHeight: R * (i === 1 ? 2.6 : 1.5), duration: 180 + i * 30, ease: 'Cubic.easeOut' });
+      var col = this.img(this.L.fx, 'spray').setOrigin(0.5, 1).setPosition(x + (i - 1) * R * 0.28, y).setDisplaySize(R * (i === 1 ? 0.8 : 0.5), R * 0.2).setAlpha(0.72);
+      this.tweens.add({ targets: col, displayHeight: Math.min(this.ux * 2.4, R * (i === 1 ? 2.2 : 1.3)), duration: 180 + i * 30, ease: 'Cubic.easeOut' });
       this.fadeOut(col, { alpha: 0, displayHeight: R * 0.6, y: y + R * 0.1, delay: 230 + i * 40, duration: 420, ease: 'Quad.easeIn' });
     }
     [0, 160].forEach(function (dl) {
@@ -566,8 +573,51 @@
       sc.fadeOut(ring, { displayWidth: R * 3.2, displayHeight: R * 1.4, alpha: 0, duration: 900, delay: dl, ease: 'Cubic.easeOut' });
     });
     this.burst('drop', Math.round(18 * s), x, y - R * 0.3);
+    if (y < this.Y(F.WATER)) { var me = this; [300, 700].forEach(function (dl) { me.time.delayedCall(dl, function () { me.ripple(x, y, s * 1.3); }); }); }
     this.shake(90, 0.0018 * s);
     SFX.play('splash', s);
+  };
+  // foam wake along each vessel's real path: a widening, fading foam ribbon from the stern and the two arms of the V bow
+  // wave spreading out from the bow track. Drawn every frame from world-space samples, so it follows the turns.
+  W.drawWakes = function (dt) {
+    // soft foam stamps laid along each vessel's path: a widening, fading foam trail from the stern, and the two arms of
+    // the V bow wave spreading out from the bow track. World-space samples, so the wake follows the turns.
+    var sc = this, LIFE = 3.0, ARM = 1.6, spread = this.ux * 0.7, pool = this.foamPool || (this.foamPool = []), n = 0;
+    function stamp(x, y, w, h, rot, a) {
+      var o = pool[n]; if (!o) { o = sc.add.image(0, 0, 'soft').setTint(0xf4fbff); sc.L.water.add(o); pool.push(o); }
+      n++; o.setVisible(true).setPosition(x, y).setDisplaySize(w, h).setRotation(rot).setAlpha(a);
+    }
+    this.trails = this.trails.filter(function (tr) {
+      var P = tr.pts; P.forEach(function (p) { p.age += dt; });
+      while (P.length && P[0].age > LIFE) P.shift();
+      if (!P.length) return tr.alive;
+      var raft = tr.kind === 'raft';
+      for (var i = 0; i < P.length; i++) {
+        var p = P[i], k = 1 - p.age / LIFE, rot = Math.atan2(p.ny, p.nx) + PI / 2, f = Math.min(1, p.f);
+        var w = tr.beam * (0.9 + p.age * 0.9);
+        stamp(p.x, p.y, w * 1.25, w, rot, (raft ? 0.08 : 0.11) * k * k * f);
+        if (raft || p.age > ARM || i % 2) continue;
+        var r = tr.beam * 0.45 + p.age * spread * p.f, ka = 1 - p.age / ARM, sz = tr.beam * (0.35 + p.age * 0.25);
+        stamp(p.bx + p.nx * r, p.by + p.ny * r, sz * 1.6, sz, rot, 0.42 * ka * ka * f);
+        stamp(p.bx - p.nx * r, p.by - p.ny * r, sz * 1.6, sz, rot, 0.42 * ka * ka * f);
+      }
+      return true;
+    });
+    for (var j = n; j < pool.length; j++) if (pool[j].visible) pool[j].setVisible(false);
+  };
+  // an expanding ring of ripples on the water
+  W.ripple = function (x, y, s) {
+    var R = this.ux * (s || 1), r = this.img(this.L.water, 'ringthin').setPosition(x, y).setTint(0xeaf6ff).setDisplaySize(R * 0.4, R * 0.22).setAlpha(0.45);
+    this.fadeOut(r, { displayWidth: R * 2.4, displayHeight: R * 1.25, alpha: 0, duration: 1500, ease: 'Sine.easeOut' });
+  };
+  // oil and debris slick where a vessel went down: spreads, drifts with the current, fades
+  W.slick = function (x, y, len, hd) {
+    var sc = this, o = this.add.image(x, y, 'soft').setTint(0x1a140e).setAlpha(0.55).setRotation(hd).setDisplaySize(len * 0.6, len * 0.3); this.L.water.add(o); this.slicks.push(o);
+    this.tweens.add({ targets: o, displayWidth: len * 1.4, displayHeight: len * 0.7, x: x + this.ux * 1.4, alpha: 0, duration: 9000, ease: 'Sine.easeOut', onComplete: function () { o.destroy(); } });
+    var sh = this.add.image(x, y, 'soft').setTint(0x9a8ab0).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.12).setRotation(hd + 0.4).setDisplaySize(len * 0.4, len * 0.2); this.L.water.add(sh); this.slicks.push(sh); // oily sheen
+    this.tweens.add({ targets: sh, displayWidth: len * 1.0, displayHeight: len * 0.45, x: x + this.ux * 1.5, alpha: 0, duration: 7000, onComplete: function () { sh.destroy(); } });
+    for (var i = 0; i < 5; i++) { var d = this.add.image(x + (Math.random() - 0.5) * len * 0.6, y + (Math.random() - 0.5) * len * 0.25, 'debris', i % 4).setRotation(Math.random() * TAU).setScale(0.7 + Math.random() * 0.5); this.L.water.add(d); this.slicks.push(d);
+      this.tweens.add({ targets: d, x: d.x + this.ux * (1.2 + Math.random()), rotation: d.rotation + (Math.random() - 0.5) * 2, alpha: 0, duration: 7000 + Math.random() * 3000, onComplete: (function (d) { return function () { d.destroy(); }; })(d) }); }
   };
   W.decal = function (tex, x, y, w, h) {
     var d = this.add.image(x, y, tex).setDisplaySize(w, h).setAlpha(0.85).setRotation((Math.random() - 0.5) * 0.5); this.L.low.add(d); this.decals.push(d);
@@ -727,61 +777,115 @@
   };
   CannonView.prototype.destroy = function () { this.spr.destroy(); this.sh.destroy(); };
 
-  // ---- boat: painted sheet (row 0 steaming, 1 firing, 2 sinking; bow down) or the static fallback, bobbing, wake, smoke
-  function BoatView(sc, q) {
-    this.sc = sc; this.id = q.id; this.type = q.type; var m = sc.SH[q.type] || sc.SH.boat1;
-    this.m = m; this.t = Math.random() * 5; this.fireT = 9; this.sinkT = -1; this.leaving = false; this.dead = false; this.flashT = 0; this.kick = 0;
-    var len = sc.ux * (q.type === 'boat2' ? 3.4 : 3.1);
-    if (m) {
-      this.spr = sc.add.sprite(0, 0, m.key, 0); var b = m.bb[0]; this.bsc = len * (m.j.size || 1) / (b[3] - b[1]);
-      this.turn = m.j.turn === undefined ? 1 : m.j.turn;
-    } else { this.spr = sc.add.sprite(0, 0, 'a_' + (sc.textures.exists('a_' + q.type) ? q.type : 'boat1')); this.bsc = len / this.spr.frame.width; if (q.type === 'boat2') this.spr.setTint(0xd8c8b8); }
-    sc.L.units.add(this.spr); this.spr.setScale(this.bsc);
-    this.sh = sc.add.image(0, 0, 'shadow').setDisplaySize(len * 1.1, len * 0.42).setAlpha(0.35); sc.L.water.add(this.sh);
-    this.len = len; this.x = sc.X(q.x); this.y = sc.Y(q.y); this.dir = q.vx > 0 ? 1 : -1; this.face = this.dir;
+  // ---- vessels: true top-down painted sheets (bow up in the frame; rows: under way / firing / destruction), turned to
+  // their heading so they always travel bow first. They glide: the engine steers (fort.js sail: eased speed, wide U-turns),
+  // the view adds a rate-limited yaw, a slow roll of under 2 degrees, and the water: hull shadow, V bow wave and foam
+  // wake laid in world space along the real path (W.drawWakes), stern churn, stack smoke drifting downwind, ripples when
+  // slowing. Sinking: hit and fire, list, settle and slide under with bubbles, then a drifting oil-and-debris slick.
+  var VESSEL = { boat1: 2.6, boat2: 3.25, raft: 1.6 }; // hull length in cells
+  function Vessel(sc, q, kind) {
+    this.sc = sc; this.id = q.id; this.kind = kind; this.q = q;
+    var m = this.m = sc.SH[kind] || null, j = this.j = (m && m.j) || {}, len = sc.ux * VESSEL[kind];
+    if (m) { this.spr = sc.add.sprite(0, 0, m.key, 0); this.cx = (j.center || [m.fw / 2])[0]; this.cy = (j.center || [0, m.fh / 2])[1]; this.k = len / (j.len || (m.bb[0][3] - m.bb[0][1])); }
+    else { this.spr = sc.add.sprite(0, 0, 'a_boat1'); this.cx = this.spr.width / 2; this.cy = this.spr.height / 2; this.k = len / this.spr.width; this.side = true; }
+    this.len = len; this.beam = (j.beam || 48) * this.k;
+    this.spr.setOrigin(this.cx / (m ? m.fw : this.spr.width), this.cy / (m ? m.fh : this.spr.height)).setScale(this.k); sc.L.units.add(this.spr);
+    this.fl = sc.add.sprite(0, 0, this.spr.texture.key, 0).setBlendMode(Phaser.BlendModes.ADD).setTintFill(0xffd090).setAlpha(0).setOrigin(this.spr.originX, this.spr.originY); sc.L.units.add(this.fl);
+    this.shd = sc.add.image(0, 0, 'shadow').setAlpha(0.42); sc.L.water.add(this.shd);
     this.pips = sc.add.graphics(); sc.L.top.add(this.pips);
+    this.trail = { pts: [], beam: this.beam, alive: true, kind: kind }; (sc.trails || (sc.trails = [])).push(this.trail);
+    this.x = sc.X(q.x); this.y = sc.Y(q.y);
+    this.hd = kind === 'raft' ? PI / 2 : Math.atan2((q.vy || 0) * sc.uy, (q.vx || (q.vx === 0 ? 0 : 1)) * sc.ux);
+    if (q.vx !== undefined && q.vx < 0 && kind !== 'raft') this.hd = PI;
+    this.t = Math.random() * 4; this.fireT = 9; this.hitT = 9; this.sinkT = -1; this.leaving = false; this.dead = false; this.sampT = 0; this.lastSpd = 0; this.fade = kind === 'raft' ? 0 : 1;
   }
-  BoatView.prototype.fire = function (sh) {
-    var sc = this.sc; this.fireT = 0; this.kick = 1;
-    var tx = sc.X(sh.x), ty = sc.Y(sh.y), a = Math.atan2(ty - this.y, tx - this.x), mx = this.x + Math.cos(a) * this.len * 0.22, my = this.y + Math.sin(a) * this.len * 0.14 - sc.uy * 0.3;
-    sc.muzzle(mx, my, a, 1.2); sc.burst('smoke', 4, mx, my); SFX.play('shot', 0.9); SFX.play('whistle');
+  // frame px (relative to the painted hull centre) -> world, with the current heading
+  Vessel.prototype.at = function (fx, fy) {
+    var dx = (fx - this.cx) * this.k * this.sk, dy = (fy - this.cy) * this.k * this.sk, r = this.rot;
+    return { x: this.x + dx * Math.cos(r) - dy * Math.sin(r), y: this.y + dx * Math.sin(r) + dy * Math.cos(r) };
   };
-  BoatView.prototype.hit = function () { this.flashT = 0.12; this.kick = 1.4; };
-  BoatView.prototype.sink = function () { this.sinkT = 0; };
-  BoatView.prototype.gone = function () { this.leaving = true; if (this.sinkT < 0) this.sinkT = 0; };
-  BoatView.prototype.update = function (dt, q) {
-    var sc = this.sc, m = this.m; this.t += dt; this.fireT += dt; this.flashT -= dt; this.kick = Math.max(0, this.kick - dt * 4);
-    if (q) { this.x = sc.X(q.x); this.y = sc.Y(q.y); if (Math.abs(q.vx) > 0.01) this.dir = q.vx > 0 ? 1 : -1; this.q = q; }
-    this.face = lerp(this.face, this.dir, Math.min(1, dt * 2.5)); // turns around at the bank instead of flipping
-    var sinking = this.sinkT >= 0; if (sinking) this.sinkT += dt;
-    var bob = Math.sin(this.t * 2.2 + this.id) * sc.uy * 0.05, roll = Math.sin(this.t * 1.7 + this.id) * 0.035 + this.kick * 0.04 * Math.sin(this.t * 30);
-    var x = this.x, y = this.y + bob, rot, fr = 0, flip = false, sk = sinking ? clamp(this.sinkT / 1.4, 0, 1) : 0;
+  Vessel.prototype.fire = function (sh) {
+    var sc = this.sc, j = this.j; this.fireT = 0;
+    var tx = sc.X(sh.x), ty = sc.Y(sh.y), best = null, bd = -9;
+    (j.guns || [[this.cx, this.cy - 40, 0]]).forEach(function (g) {
+      var p = this.at(g[0], g[1]), d = Math.atan2(ty - p.y, tx - p.x), side = this.rot + (g[2] < 0 ? PI : 0), score = g[2] === 0 ? 0.3 : Math.cos(d - side);
+      if (score > bd) { bd = score; best = { p: p, a: d }; }
+    }, this);
+    if (!best) return;
+    sh.__mx = best.p.x; sh.__my = best.p.y; // the shell leaves from this gun
+    sc.muzzle(best.p.x, best.p.y, best.a, this.kind === 'raft' ? 0.6 : j.codeFlash ? 1.3 : 0.9);
+    var pf = sc.img(sc.L.smoke, 'smoke').setPosition(best.p.x, best.p.y).setDisplaySize(sc.ux * 0.5, sc.ux * 0.5).setTint(0xe8e2d8).setAlpha(0);
+    sc.life(pf, 1100, { displayWidth: sc.ux * 1.8, displayHeight: sc.ux * 1.5, x: best.p.x + Math.cos(best.a) * sc.ux * 0.6 + sc.ux * 0.6, y: best.p.y + Math.sin(best.a) * sc.ux * 0.4 - sc.ux * 0.3 }, 0.6, 0.1, 0, 'Sine.easeOut');
+    if (this.kind === 'raft') SFX.play('rifle'); else { SFX.play('shot', 0.9); SFX.play('whistle'); }
+  };
+  Vessel.prototype.hit = function () { this.hitT = 0; };
+  Vessel.prototype.sink = function () { if (this.sinkT < 0) this.sinkT = 0; };
+  Vessel.prototype.gone = function () { this.leaving = true; if (this.sinkT < 0 && this.landT === undefined) this.sinkT = 0; };
+  Vessel.prototype.update = function (dt, q) {
+    var sc = this.sc, m = this.m, j = this.j, ux = sc.ux; this.t += dt; this.fireT += dt; this.hitT += dt;
+    var spd = 0;
+    if (q) { this.q = q; this.x = sc.X(q.x); this.y = sc.Y(q.y); spd = this.kind === 'raft' ? (q.delay > 0 ? 0 : q.vy) : (q.spd !== undefined ? q.spd : Math.hypot(q.vx || 0, q.vy || 0)); }
+    else if (this.landT === undefined) this.x += dt * ux * 0.12; // a wreck drifts with the current
+    // yaw: rate-limited toward the direction of travel (no snapping), held while stopped
+    if (q && this.kind !== 'raft' && spd > 0.03) { var want = Math.atan2((q.vy || 0) * sc.uy, (q.vx || 0) * ux), d = Math.atan2(Math.sin(want - this.hd), Math.cos(want - this.hd)); this.hd += clamp(d, -1.8 * dt, 1.8 * dt); }
+    var sinking = this.sinkT >= 0, sk = 0; if (sinking) { this.sinkT += dt; sk = clamp(this.sinkT / 3.4, 0, 1); }
+    var roll = Math.sin(this.t * TAU / 3.6 + this.id) * 0.03, list = sinking ? 0.35 * Math.min(1, this.sinkT / 2) * (this.id % 2 ? 1 : -1) : 0;
+    this.rot = this.hd + PI / 2 + roll + list; this.sk = 1 - 0.1 * sk;
+    var fr = 0;
     if (m) {
       var R = m.rows;
-      if (sinking) fr = R[2][Math.min(3, Math.floor(sk * 4))]; else if (this.fireT < 0.45) fr = R[1][Math.min(3, Math.floor(this.fireT / 0.11))]; else fr = R[0][Math.floor(this.t * 8) % 4];
-      var b = m.bb[fr];
-      this.spr.setFrame(fr).setOrigin(((b[0] + b[2]) / 2) / m.fw, ((b[1] + b[3]) / 2) / m.fh);
-      // bow is painted pointing down: turn it toward the heading by `turn` (1 = bow first, 0 = broadside to the bank);
-      // during a turn (face crosses 0) the bow swings through "down", as a real boat would
-      rot = -Math.sign(this.face || 1) * (PI / 2) * this.turn * Math.min(1, Math.abs(this.face));
-      flip = !!m.j.flipRight && this.face > 0; this.spr.setFlipX(flip); if (flip) this.spr.originX = 1 - this.spr.originX;
-    } else { rot = 0; flip = this.face < 0; this.spr.setOrigin(0.5).setFlipX(flip); this.spr.setScale(this.bsc * Math.max(0.2, Math.abs(this.face)), this.bsc); }
-    if (m) this.spr.setScale(this.bsc);
-    this.spr.setPosition(x, y + sk * sc.uy * 0.5).setRotation(rot + roll + (m ? 0 : sk * 0.5 * this.dir)).setDepth(this.y + sc.uy * 0.5);
-    this.spr.setAlpha(sinking ? clamp(1.3 - sk * 1.1, 0, 1) : 1);
-    this.spr.setTint(this.flashT > 0 ? 0xffd0b0 : (sinking ? hexLerp(0xffffff, 0x705848, sk) : (this.type === 'boat2' && !m ? 0xd8c8b8 : 0xffffff)));
-    this.sh.setPosition(x + sc.ux * 0.2, this.y + sc.uy * 0.25).setAlpha(0.3 * (1 - sk));
-    // wake from the stern, steam from the stack, fire when damaged, bubbles when sinking
-    if (!sinking && Math.random() < 0.7 * sc.fxk) sc.P.wake.emitParticleAt(x - this.dir * this.len * 0.45 + (Math.random() - 0.5) * 6, this.y + sc.uy * 0.1 + (Math.random() - 0.5) * 6, 1);
-    if (!sinking && Math.random() < dt * 7) sc.P.steam.emitParticleAt(x - this.dir * this.len * 0.05, this.y - sc.uy * 0.75, 1);
-    if (q && q.hp < q.max && !sinking && Math.random() < dt * 14 * sc.fxk) { sc.P.fire.emitParticleAt(x + (Math.random() - 0.5) * this.len * 0.4, this.y - sc.uy * 0.3, 1); if (Math.random() < 0.3) sc.P.smoke.emitParticleAt(x, this.y - sc.uy * 0.4, 1); }
-    if (sinking && Math.random() < dt * 30 * sc.fxk) { sc.P.drop.emitParticleAt(x + (Math.random() - 0.5) * this.len * 0.6, this.y, 1); if (Math.random() < 0.4) sc.P.wake.emitParticleAt(x + (Math.random() - 0.5) * this.len * 0.5, this.y + 4, 1); }
-    // health pips over damaged boats
+      if (sinking) fr = R[2][this.sinkT < 0.45 ? 0 : this.sinkT < 1.3 ? 1 : this.sinkT < 2.2 ? 2 : 3];
+      else if (this.fireT < 0.48) fr = R[1][Math.min(3, Math.floor(this.fireT / 0.12))];
+      else fr = R[0][Math.floor(this.t * (this.kind === 'raft' ? 3 : 8)) % 4];
+      this.spr.setFrame(fr);
+    }
+    if (this.landT !== undefined) { this.landT += dt; this.fade = Math.max(0, 1 - Math.max(0, this.landT - 0.4) / 0.9); }
+    else if (this.kind === 'raft' && q) this.fade = clamp((q.y + 0.35) / 0.6, 0, 1); // pushes off from the far bank into view
+    else if (this.fade < 1) this.fade = Math.min(1, this.fade + dt * 2.5);
+    var a = this.fade * (sinking ? clamp(1.25 - sk * 1.25 + (this.sinkT > 2.2 ? 0.15 : 0), 0, 1) : 1);
+    this.spr.setPosition(this.x, this.y).setRotation(this.rot).setScale(this.k * this.sk).setAlpha(a).setDepth(this.y + sc.uy * 0.5)
+      .setTint(sinking ? hexLerp(0xffffff, 0x8a7868, Math.min(1, sk * 1.5)) : 0xffffff);
+    var hf = this.hitT < 0.18 ? 1 - this.hitT / 0.18 : 0;
+    this.fl.setVisible(hf > 0).setFrame(fr).setPosition(this.x, this.y).setRotation(this.rot).setScale(this.k * this.sk).setAlpha(0.55 * hf).setDepth(this.y + sc.uy * 0.5 + 0.01);
+    this.shd.setPosition(this.x + ux * 0.1, this.y + sc.uy * 0.16).setRotation(this.hd).setDisplaySize(this.len * 1.05, this.beam * 1.5).setAlpha(0.38 * a);
+    // wake samples (world space): stern point for the foam, bow point for the V arms, side normal
+    var vis = this.x > -ux * 3 && this.x < sc.VW + ux * 3;
+    this.sampT -= dt;
+    if (this.sampT <= 0 && !sinking && this.landT === undefined && vis) {
+      this.sampT = 0.06; var st = this.at(this.cx, j.stern || this.cy + 80), bw = this.at(this.cx, j.bow || this.cy - 80), nx = -Math.sin(this.hd), ny = Math.cos(this.hd);
+      var f = this.kind === 'raft' ? (spd > 0 ? 0.45 : 0) : clamp(spd / 0.8, 0, 1.2);
+      if (f > 0.05) this.trail.pts.push({ x: st.x, y: st.y, bx: bw.x, by: bw.y, nx: nx, ny: ny, age: 0, f: f });
+    }
+    if (vis && !sinking && this.landT === undefined && this.fade > 0.5) {
+      var stp = this.at(this.cx, j.stern || this.cy + 80);
+      if (j.churn === 'paddle' && Math.random() < 0.9 * sc.fxk) sc.P.wake.emitParticleAt(stp.x + (Math.random() - 0.5) * this.beam * 0.8, stp.y + (Math.random() - 0.5) * this.beam * 0.5, 1);
+      if (j.churn === 'prop' && Math.random() < 0.6 * sc.fxk) sc.P.wake.emitParticleAt(stp.x + (Math.random() - 0.5) * this.beam * 0.3, stp.y + (Math.random() - 0.5) * this.beam * 0.3, 1);
+      if (j.stack && Math.random() < dt * (this.kind === 'boat1' ? 9 : 4)) { var sp = this.at(j.stack[0], j.stack[1]); sc.P.steam.emitParticleAt(sp.x, sp.y, 1); }
+      if (j.pole && fr % 4 === 1 && !this.rippled) { this.rippled = true; var pp = this.at(j.pole[0], j.pole[1]); sc.ripple(pp.x, pp.y, 0.5); } else if (fr % 4 !== 1) this.rippled = false;
+      // easing off the throttle sets the hull pushing a ring of ripples
+      if (this.kind !== 'raft' && spd < this.lastSpd - 0.003 && Math.random() < dt * 2.2) sc.ripple(this.x, this.y, 0.9);
+      if (q && q.hp < q.max && Math.random() < dt * 12 * sc.fxk) { var fp = this.at(this.cx + (Math.random() - 0.5) * 30, this.cy + (Math.random() - 0.5) * 60); sc.P.fire.emitParticleAt(fp.x, fp.y, 1); if (Math.random() < 0.35) sc.P.smoke.emitParticleAt(fp.x, fp.y, 1); }
+    }
+    this.lastSpd = spd;
+    // sinking: fire and smoke early, bubbles while it settles, a slick and floating debris once it slides under
+    if (sinking) {
+      if (this.sinkT < 1.6 && Math.random() < dt * 20 * sc.fxk) { var fq = this.at(this.cx + (Math.random() - 0.5) * 30, this.cy + (Math.random() - 0.5) * 70); sc.P.fire.emitParticleAt(fq.x, fq.y, 1); sc.P.smoke.emitParticleAt(fq.x, fq.y, 1); }
+      if (this.sinkT > 0.8 && this.sinkT < 3.2 && Math.random() < dt * 26 * sc.fxk) sc.P.bubble.emitParticleAt(this.x + (Math.random() - 0.5) * this.len * 0.5, this.y + (Math.random() - 0.5) * this.beam, 1);
+      if (this.sinkT > 1.4 && !this.slicked) { this.slicked = true; sc.slick(this.x, this.y, this.len, this.hd); }
+      if (this.sinkT > 1.0 && this.sinkT < 3.0 && Math.random() < dt * 1.6) sc.ripple(this.x, this.y, 1.1);
+    }
+    // health pips: small, above the hull, never rotating with it
     var g = this.pips; g.clear();
-    if (q && !sinking && q.max > 1 && x > -40 && x < sc.VW + 40) { for (var i = 0; i < q.max; i++) { var px = x + (i - (q.max - 1) / 2) * 9, py = this.y - sc.uy * 1.05; g.fillStyle(0x000000, 0.6); g.fillCircle(px, py, 4); g.fillStyle(i < q.hp ? 0xff5a3a : 0x3a2a22, 1); g.fillCircle(px, py, 3); } }
-    if (sinking && sk >= 1) this.dead = true, this.destroy();
+    if (q && !sinking && q.max > 1 && vis) {
+      var top = this.y - Math.max(Math.abs(Math.sin(this.hd)) * this.len / 2, this.beam / 2) - 7;
+      for (var i = 0; i < q.max; i++) { var px = this.x + (i - (q.max - 1) / 2) * 7; g.fillStyle(0x000000, 0.55); g.fillCircle(px, top, 3.2); g.fillStyle(i < q.hp ? 0xff5a3a : 0x3a2a22, 1); g.fillCircle(px, top, 2.2); }
+    }
+    if ((sinking && this.sinkT >= 3.4) || (this.landT !== undefined && this.fade <= 0)) this.destroy();
   };
-  BoatView.prototype.destroy = function () { if (this.gone2) return; this.gone2 = true; this.spr.destroy(); this.sh.destroy(); this.pips.destroy(); this.dead = true; };
+  Vessel.prototype.destroy = function () { if (this.dead) return; this.dead = true; this.trail.alive = false; [this.spr, this.fl, this.shd, this.pips].forEach(function (o) { o.destroy(); }); };
+
+  function BoatView(sc, q) { Vessel.call(this, sc, q, q.type === 'boat2' ? 'boat2' : 'boat1'); }
+  BoatView.prototype = Object.create(Vessel.prototype);
 
   // ---- raft telegraph: pulsing marker where it will land + a countdown, from the moment the battle starts
   function TeleView(sc, e) {
@@ -804,46 +908,20 @@
   };
   TeleView.prototype.destroy = function () { if (this.dead) return; this.dead = true; [this.ring, this.arrow, this.lab, this.line].forEach(function (o) { o.destroy(); }); };
 
-  // ---- raft: painted sheet or lashed logs carrying the crew, drifts to the bank
-  function RaftView(sc, q) {
-    this.sc = sc; this.id = q.id; this.t = 0; this.leaving = false; this.dead = false; this.sinkT = -1; this.landT = -1;
-    var m = this.m = sc.SH.raft, len = sc.ux * 2.0;
-    if (m) { this.spr = sc.add.sprite(0, 0, m.key, 0); var b = m.bb[0]; this.bsc = len * (m.j.size || 1) / Math.max(b[3] - b[1], b[2] - b[0]); }
-    else { this.spr = sc.add.sprite(0, 0, 'raftfb'); this.bsc = len / 120; }
-    this.spr.setScale(this.bsc); sc.L.units.add(this.spr);
-    // fallback raft carries two little raiders (Rio's bandits, standing)
-    this.crew = [];
-    if (!m) for (var i = 0; i < 2; i++) { var c = sc.add.sprite(0, 0, sc.SH.bandits.key, 0); c.setScale(sc.uy * 0.9 / ANIM.bandits.f.height); sc.L.units.add(c); this.crew.push(c); }
-    this.x = sc.X(q.x); this.y = sc.Y(q.y);
-    this.spr.setAlpha(0); sc.tweens.add({ targets: this.spr, alpha: 1, duration: 400 });
-  }
-  RaftView.prototype.sink = function () { this.sinkT = 0; };
+  // ---- raft: the same top-down vessel drifting downstream to its landing spot, poleman working, crew firing cover
+  function RaftView(sc, q) { Vessel.call(this, sc, q, 'raft'); this.gunT = 1.5 + Math.random(); }
+  RaftView.prototype = Object.create(Vessel.prototype);
   RaftView.prototype.land = function () { this.landT = 0; this.leaving = true; };
-  RaftView.prototype.gone = function () { this.leaving = true; if (this.landT < 0 && this.sinkT < 0) this.sinkT = 0; };
-  RaftView.prototype.flee = function () { this.gone(); };
+  RaftView.prototype.flee = function () { if (this.landT === undefined && this.sinkT < 0) this.landT = 0; this.leaving = true; }; // poles away and fades
   RaftView.prototype.update = function (dt, q) {
-    var sc = this.sc, m = this.m; this.t += dt;
-    if (q) { this.x = sc.X(q.x); this.y = sc.Y(q.y); }
-    var bob = Math.sin(this.t * 3 + this.id) * 2, rot = Math.sin(this.t * 2.1) * 0.06, a = 1, sy = 0;
-    if (this.sinkT >= 0) { this.sinkT += dt; a = 1 - this.sinkT / 0.9; sy = this.sinkT * 10; rot += this.sinkT * 0.8; }
-    if (this.landT >= 0) { this.landT += dt; a = this.landT < 0.35 ? 1 : 1 - (this.landT - 0.35) / 0.7; bob = 0; rot = 0.1; sy = this.landT * 6; } // crew jumps off, the empty raft drifts off and fades
-    var fr = 0;
-    // covering fire as it nears the bank: the crew's rifle row, muzzle flashes and shots (no damage; it reads as a threat)
-    this.gunT = (this.gunT === undefined ? 1.5 + Math.random() : this.gunT) - dt;
-    if (q && this.gunT <= 0 && this.y > sc.Y(1.2) && this.sinkT < 0 && this.landT < 0) { this.gunT = 1.6 + Math.random() * 1.4; this.fireT = 0; }
-    this.fireT = (this.fireT === undefined ? 9 : this.fireT) + dt;
-    if (this.fireT < 0.45 && Math.floor((this.fireT - dt) / 0.11) !== Math.floor(this.fireT / 0.11) && sc.mode === 'play') { var side = Math.random() < 0.5 ? -1 : 1, mx = this.x + side * this.spr.displayWidth * 0.42, my = this.y - this.spr.displayHeight * 0.12; sc.muzzle(mx, my, side < 0 ? PI : 0, 0.55); SFX.play('rifle'); }
-    if (m) {
-      fr = this.sinkT >= 0 ? m.rows[2][Math.min(3, Math.floor(this.sinkT * 5))] : this.fireT < 0.45 ? m.rows[1][Math.min(3, Math.floor(this.fireT / 0.11))] : m.rows[0][Math.floor(this.t * 7) % 4];
-      var b = m.bb[fr]; this.spr.setFrame(fr).setOrigin(((b[0] + b[2]) / 2) / m.fw, ((b[1] + b[3]) / 2) / m.fh);
+    var sc = this.sc;
+    // covering fire as it nears the bank (no damage; it reads as a threat)
+    this.gunT -= dt;
+    if (q && this.gunT <= 0 && this.y > sc.Y(1.2) && this.sinkT < 0 && this.landT === undefined && sc.mode === 'play') {
+      this.gunT = 1.6 + Math.random() * 1.4; var tgt = { x: q.x + (Math.random() - 0.5) * 3, y: F.WATER + 1.5 }; this.fire(tgt);
     }
-    this.spr.setPosition(this.x, this.y + bob + sy).setRotation(rot).setAlpha(Math.max(0, a)).setDepth(this.y + sc.uy * 0.4);
-    var me = this;
-    this.crew.forEach(function (c, i) { var an = ANIM.bandits.f.anchor[0]; c.setOrigin(an[0] / 192, an[1] / 192).setPosition(me.x + (i - 0.5) * sc.ux * 0.55, me.y + bob + sy + sc.uy * 0.1).setDepth(me.y + sc.uy * 0.5).setAlpha(me.landT >= 0 ? 0 : Math.max(0, a)); });
-    if (this.landT < 0 && this.sinkT < 0 && Math.random() < 0.5 * sc.fxk) sc.P.wake.emitParticleAt(this.x + (Math.random() - 0.5) * 10, this.y - sc.uy * 0.5, 1);
-    if (a <= 0) this.destroy();
+    Vessel.prototype.update.call(this, dt, q);
   };
-  RaftView.prototype.destroy = function () { if (this.dead) return; this.dead = true; this.spr.destroy(); this.crew.forEach(function (c) { c.destroy(); }); };
 
   // ---- raider: Rio's bandit sheet (faces the viewer): walks to the nearest wall, hacks at it, falls when shot
   function RaiderView(sc, q) {
@@ -887,7 +965,7 @@
     this.shd = sc.add.image(0, 0, 'shadow').setAlpha(0.4); sc.L.low.add(this.shd);
     var x0 = sc.X(sh.x0), y0 = sc.Y(sh.y0);
     if (sh.mine) { var cv = null; sc.canV.forEach(function (v) { if (Math.abs(v.k.c + 0.5 - sh.x0) < 0.01 && Math.abs(v.k.r + 0.5 - sh.y0) < 0.01) cv = v; }); if (cv) { var m = cv.muzzle(); x0 = m.x; y0 = m.y; } }
-    else y0 -= sc.uy * 0.3;
+    else if (sh.__mx !== undefined) { x0 = sh.__mx; y0 = sh.__my; } else y0 -= sc.uy * 0.3;
     this.x0 = x0; this.y0 = y0; this.x1 = sc.X(sh.x); this.y1 = sc.Y(sh.y);
     this.h = sc.ux * 1.4 + Math.hypot(this.x1 - x0, this.y1 - y0) * 0.32;
     if (!sh.mine) this.img.setTint(0xffd0c0);
