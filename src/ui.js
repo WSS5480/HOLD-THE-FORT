@@ -187,7 +187,9 @@
     var sc = this;
     this.input.addPointer(2);
     var P = function (p) { return { x: p.x / sc.Q, y: p.y / sc.Q, id: p.id, touch: !!p.wasTouch }; };
-    this.input.on('pointerdown', function (p) { sc.pDown(P(p)); });
+    this.input.on('pointerdown', function (p) { if (p.rightButtonDown && p.rightButtonDown()) { sc.rotate(); return; } sc.pDown(P(p)); });
+    // computer: R, space or right-click turns the wall piece
+    if (this.input.keyboard) this.input.keyboard.on('keydown', function (e) { if (e.key === 'r' || e.key === 'R' || e.key === ' ') { if (e.preventDefault) e.preventDefault(); sc.rotate(); } });
     this.input.on('pointermove', function (p) { if (p.isDown) sc.pMove(P(p)); });
     this.input.on('pointerup', function (p) { sc.pUp(P(p)); });
     this.input.on('pointerupoutside', function (p) { sc.pUp(P(p)); });

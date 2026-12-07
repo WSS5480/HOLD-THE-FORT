@@ -36,6 +36,11 @@ Steve: "Now fix the rampart game", chose "Same rebuild as Rio". The old canvas `
 - Auto quality from Rio: judged every ~1.5 s; over 24 ms a frame -> half particles, then render scale 1.5, then 1 (frame-stepped captures never step down).
 - Checks: `node fort.test.js`; `node build.js`; `node cap.js shots [w h]` (scripted touch player through title, how-to, pick, cannons, battle, rebuild, rafts, score sheet, game over; stills in `shots/`); `node cap.js video [w h]` (~60 s highlight, frame-stepped 30 fps webm); `node capriver.js shots|video|level [w h]` (boat-focused battle stills and a ~40 s river video: sailing, turning, firing, hits, sinking, ironclads, raft). URL flags: `?seed=N`, `?auto` (bot plays), `?play` (skip title), `?fps=1`, `?q=1` (render scale).
 
+## Build 2.4 — wide screens (Dec 7 2026, Coder K, in progress)
+Steve on a computer: "computer version, still only has the cell area to play in, this should expand" (screenshot: a 14-column strip in the middle of a 1890x880 window, dead scenery left and right).
+Plan: board size per game in the engine (`newGame(seed, {cols, rows})`, default 14x20 unchanged for phones), the layout picks the board from the window (landscape/desktop = more columns, fewer rows, square cells), 3-5 fort sites spread across the land, more boats/rafts on wider boards, mouse hover preview + R / right-click / wheel to rotate. Progress notes below as work lands.
+- (log) Dec 7: started; engine first.
+
 ## Hosting
 Live (Build 1) at https://rio-showdown.onrender.com/fort — served from the Rio Showdown site because Render is at its 25-service limit. Build 2 is multi-file now (not one self-contained html): to update, `node build.js` here, copy all of `dist/` (with `art/`, `snd/`) into `fort_site/` in the RIO-SHOWDOWN repo, push that repo. When a slot is free, create a Render static site for WSS5480/HOLD-THE-FORT in MY APPS (build `node build.js`, publish `dist`) and remove `fort_site/` from Rio Showdown.
 
@@ -51,3 +56,10 @@ Live (Build 1) at https://rio-showdown.onrender.com/fort — served from the Rio
 - Dec 6 2026 — Build 2 on branch `phaser-rebuild`: Phaser rebuild with the Scenario paintings, landing rafts + raiders (rule + tests), engine events, new touch controls, effects, title/attract, how-to, score breakdown, result, PWA cache of all files. Not committed by the coder; waiting on the manager and Steve.
 - Dec 5 2026 — Build 1: engine, tests, phone screens, art, voice.
 - Dec 6 2026 — Steve on Build 2: "Some double instructions. Place your cannons." Rule from now on: one written instruction per phase (HUD label + hint line); centre banners are for events only (ROUND n, BATTLE!, REBUILD!, FORT SECURED!), never a repeat of the HUD label. Removed the PICK YOUR FORT and PLACE CANNONS banners; Bella's phase lines are de-duplicated (6 s gap). sw V fort-b3. Not live until Steve says ship it.
+
+## 2026-12-07 — Build 2.4: the board expands on wide screens (manager coded this round)
+- Steve (on a computer): "still only has the cell area to play in, this should expand."
+- fort.js: board size is per page via `Fort.setBoard(cols, rows)` (or `newGame(seed, {cols, rows})`); `Fort.COLS/ROWS/FORTS` are getters. 14x20 stays the phone board exactly. Wide boards get 3-5 fort sites (`floor((cols-6)/6)`), spaced so starting rings never touch, alternating near the river (row WATER+3) and back (ROWS-5); `WF = cols/14` scales boats per battle, raft count/spread and boat fire rate (/sqrt(WF)). Max boats on the river stays 3 (one per lane) — two boats sharing a lane deadlock when one turns about.
+- src/main.js `boardFor(VW, VH)`: portrait, narrower than 900 px or shorter than 560 px -> 14x20; else rows = round(avH/56) clamped 13-16, cols = floor(VW*0.935/(cell*1.02)) clamped 14-34. `?board=30x14` forces a size. Resizing outside a game reloads when the board would change; during a game the board stays.
+- Sites past the third reuse the three fort paintings (index % 3). Computer: R / space / right-click rotates the wall piece.
+- Verified: fort.test.js 90/90 (28 new wide-board checks: 30x14, 24x16, 34x13 — sites, rings, bounds, boats reach both ends and turn, rafts, phone board unchanged), build clean, scripted games with no page errors at 1920x1080 (31x16, 4 sites), 1440x900 (24x13), 1366x768 (27x13), 390x844 and 844x390 (14x20).

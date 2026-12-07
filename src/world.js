@@ -652,7 +652,7 @@
   // ---- fort: painted building on its 2x2, glow while you pick, flag while held, ruin when lost
   function FortView(sc, i, f) {
     this.sc = sc; this.i = i; this.c = f.c; this.r = f.r;
-    var x = sc.X(f.c + 1), by = sc.Y(f.r + 2), key = 'a_fort' + (i + 1), pt = painted('fort' + (i + 1));
+    var x = sc.X(f.c + 1), by = sc.Y(f.r + 2), key = 'a_fort' + (i % 3 + 1), pt = painted('fort' + (i % 3 + 1)); // wide boards reuse the three fort paintings
     this.x = x; this.by = by; this.pt = pt;
     this.glow = sc.add.image(x, sc.Y(f.r + 1.2), 'glow').setTint(0xffd060).setBlendMode(Phaser.BlendModes.ADD).setDisplaySize(sc.ux * 4.4, sc.uy * 3.4).setAlpha(0); sc.L.low.add(this.glow);
     this.ring = sc.add.image(x, sc.Y(f.r + 1.3), 'ringthick').setDisplaySize(sc.ux * 3.4, sc.uy * 2.2).setAlpha(0); sc.L.low.add(this.ring);
@@ -663,7 +663,7 @@
     img.setDepth(by); sc.L.units.add(img); this.bs = img.scale;
     this.top = pt ? by - img.displayHeight * 0.92 : sc.Y(f.r) - sc.uy * 0.2;
     // flag flies from the painted pole (pole tip as a fraction of the image; json "pole" overrides), or a short pole of ours
-    var pole = (SHEETS['fort' + (i + 1)] || {}).pole || (pt ? POLES[i] : null);
+    var pole = (SHEETS['fort' + (i % 3 + 1)] || {}).pole || (pt ? POLES[i % 3] : null);
     if (pole) { this.px = x + (pole[0] - 0.5) * img.displayWidth; this.py = this.top + pole[1] * img.displayHeight + 2; this.pole = null; }
     else { this.px = x + img.displayWidth * 0.06; this.py = this.top - 18; this.pole = sc.add.rectangle(this.px, this.top + 2, 2, 22, 0x2a1a0e).setOrigin(0.5, 1).setDepth(by + 0.1); sc.L.units.add(this.pole); }
     this.fw = Math.max(16, sc.ux * 0.75); this.fh = this.fw * 0.7;
@@ -677,11 +677,11 @@
   }
   FortView.prototype.reset = function () {
     this.held = false; this.everHeld = false; this.ruined = false; this.flagK = 0; this.dmg = 0;
-    this.img.setTexture('a_fort' + (this.i + 1)).setScale(this.bs).setTint(0xffffff).setAlpha(1); this.glow.setAlpha(0); this.ring.setAlpha(0);
+    this.img.setTexture('a_fort' + (this.i % 3 + 1)).setScale(this.bs).setTint(0xffffff).setAlpha(1); this.glow.setAlpha(0); this.ring.setAlpha(0);
   };
   FortView.prototype.claim = function () {
     var sc = this.sc;
-    if (this.ruined) { this.img.setTexture('a_fort' + (this.i + 1)).setScale(this.bs); this.ruined = false; }
+    if (this.ruined) { this.img.setTexture('a_fort' + (this.i % 3 + 1)).setScale(this.bs); this.ruined = false; }
     this.dmg = 0;
     sc.tweens.add({ targets: this.img, scaleY: this.bs * 1.06, duration: 120, yoyo: true, ease: 'Quad.easeOut' });
     sc.burst('gold', 14, this.x, this.top + 10);
@@ -693,7 +693,7 @@
     sc.time.delayedCall(260, function () { sc.explode(this.x - sc.ux * 0.6, this.by - sc.uy * 0.4, 1.0, 1.2); }, null, this);
     var img = this.img, me = this;
     sc.tweens.add({ targets: img, scaleY: this.bs * 0.6, alpha: 0.2, duration: 380, ease: 'Quad.easeIn', onComplete: function () {
-      img.setTexture(sc.ruinKey); img.setScale(me.bs * (sc.textures.get('a_fort' + (me.i + 1)).getSourceImage().width / img.frame.width)); img.setAlpha(0);
+      img.setTexture(sc.ruinKey); img.setScale(me.bs * (sc.textures.get('a_fort' + (me.i % 3 + 1)).getSourceImage().width / img.frame.width)); img.setAlpha(0);
       sc.tweens.add({ targets: img, alpha: 1, duration: 300 });
     } });
     this.dmg = 2;

@@ -10,6 +10,15 @@
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function lerp(a, b, t) { return a + (b - a) * t; }
 
+  // Board for this screen. Portrait phones and small windows keep the 14x20 phone board. Wide screens (computer,
+  // tablet in landscape) get more columns and fewer rows, cells ~56 px, so the whole width is play space.
+  function boardFor(VW, VH) {
+    var f = QS.get('board'); if (f && /^\d+x\d+$/.test(f)) { var m = f.split('x'); return { cols: +m[0], rows: +m[1] }; }
+    if (VW < VH * 1.15 || VW < 900 || VH < 560) return { cols: 14, rows: 20 };
+    var TOP = clamp(Math.round(VH * 0.068), 48, 60), BOT = clamp(Math.round(VH * 0.15), 100, 132), avH = VH - TOP - BOT - 6;
+    var rows = clamp(Math.round(avH / 56), 13, 16), u = avH / rows, cols = clamp(Math.floor(VW * 0.935 / (u * 1.02)), 14, 34);
+    return { cols: cols, rows: rows };
+  }
   var proto = {
     Extends: Phaser.Scene,
     initialize: function () { Phaser.Scene.call(this, { key: 'fort' }); },
@@ -18,6 +27,7 @@
       var sc = this;
       this.Q = Q; this.QS = QS;
       this.VW = this.scale.width / Q; this.VH = this.scale.height / Q;
+      var bd = boardFor(this.VW, this.VH); F.setBoard(bd.cols, bd.rows); this.board = bd;
       this.layout();
       TEX.make(this); this.prepArt();
       var L = this.L = {};
@@ -37,7 +47,13 @@
       this.fpsT = this.txt(4, this.VH - 4, '', 10, { ox: 0, oy: 1, st: 2 }).setVisible(QS.has('fps')); this.L.ui.add(this.fpsT);
       window.__fort = this.debugApi();
       var w0 = window.innerWidth;
-      this.scale.on('resize', function () { if (!sc.resizing && sc.mode !== 'play' && Math.abs(window.innerWidth - w0) > w0 * 0.25) location.reload(); });
+      // outside a game, a window that would get a different board (or a big width change) reloads at the new size;
+      // during a game the board stays and the canvas just re-fits
+      this.scale.on('resize', function () {
+        if (sc.resizing || sc.mode === 'play') return;
+        var nb = boardFor(window.innerWidth, window.innerHeight);
+        if (nb.cols !== sc.board.cols || nb.rows !== sc.board.rows || Math.abs(window.innerWidth - w0) > w0 * 0.25) location.reload();
+      });
     },
     // ------------------------------------------------------------------ geometry: 14x20 board, HUD above, controls below
     layout: function () {

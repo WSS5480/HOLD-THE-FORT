@@ -5,8 +5,20 @@
   else root.Fort = factory();
 })(this, function () {
   'use strict';
-  var COLS = 14, ROWS = 20, WATER = 4; // rows 0..3 are river
-  var FORTS = [{ c: 3, r: 8 }, { c: 9, r: 7 }, { c: 6, r: 15 }]; // rings stay one column clear of the map edges
+  var COLS = 14, ROWS = 20, WATER = 4; // rows 0..3 are river. COLS/ROWS are set per page by setBoard (phones keep 14x20)
+  var FORTS14 = [{ c: 3, r: 8 }, { c: 9, r: 7 }, { c: 6, r: 15 }]; // rings stay one column clear of the map edges
+  var FORTS = FORTS14, WF = 1; // WF = board width / 14: wider boards send more boats, rafts and fire
+  // Board size for this page. 14x20 is the phone board. Wide boards (desktop) get 3-5 fort sites spread across the land,
+  // alternating near the river and further back, each ring 6 cells wide and never touching another.
+  function setBoard(cols, rows) {
+    cols = Math.max(14, Math.min(40, cols | 0 || 14)); rows = Math.max(13, Math.min(24, rows | 0 || 20));
+    COLS = cols; ROWS = rows; WF = cols / 14;
+    if (cols === 14 && rows === 20) { FORTS = FORTS14; return; }
+    var k = Math.max(3, Math.min(5, Math.floor((cols - 6) / 6))), lo = WATER + 3, hi = ROWS - 5, out = [];
+    for (var i = 0; i < k; i++) out.push({ c: Math.round(3 + (cols - 8) * i / (k - 1)), r: (i % 2) ? hi : lo });
+    if (k === 3) out[1].r = Math.round((lo + hi) / 2);
+    FORTS = out;
+  }
   var T = { cannons: 12, battle: 18, repair: 24 };
   // landing rafts (from round 3): drift down the river to a telegraphed spot on the bank and land raiders who knock out wall blocks
   var RAFT = { from: 3, vy: 0.42, spd: 0.85, lane: WATER - 0.12, crew: 2, walk: 0.9, dig: 3.0, reach: 0.8, pts: 50, raiderPts: 25 };
@@ -21,11 +33,12 @@
   function idx(c, r) { return r * COLS + c; }
   function inLand(c, r) { return c >= 0 && c < COLS && r >= WATER && r < ROWS; }
 
-  function newGame(seed) {
-    var s = { R: rng(seed || 1), phase: 'pick', round: 1, t: 0, left: 0, walls: new Uint8Array(COLS * ROWS), terr: new Uint8Array(COLS * ROWS),
+  function newGame(seed, opt) {
+    if (opt && opt.cols) setBoard(opt.cols, opt.rows);
+    var s = { cols: COLS, rows: ROWS, R: rng(seed || 1), phase: 'pick', round: 1, t: 0, left: 0, walls: new Uint8Array(COLS * ROWS), terr: new Uint8Array(COLS * ROWS),
       fortAt: new Int8Array(COLS * ROWS).fill(-1), forts: FORTS.map(function (f) { return { c: f.c, r: f.r, alive: false }; }),
       cannons: [], cannonsLeft: 0, ships: [], shots: [], nid: 1, piece: null, next: null, score: 0, sunk: 0, over: false, home: -1,
-      rafts: [], raiders: [], breached: [false, false, false],
+      rafts: [], raiders: [], breached: FORTS.map(function () { return false; }),
       // score breakdown for the HUD: totals and one row per round (rules do not read these)
       stats: { boats: 0, boatPts: 0, rafts: 0, raiders: 0, raidPts: 0, area: 0, areaPts: 0, forts: 0, fortPts: 0 },
       rounds: [], rs: { boats: 0, raiders: 0, rafts: 0, pts: 0 } };
@@ -51,7 +64,7 @@
     for (i = 0; i < COLS * ROWS; i++) { s.terr[i] = (!seen[i] && !s.walls[i]) ? 1 : 0; n += s.terr[i]; }
     s.forts.forEach(function (f) { f.alive = !!(s.terr[idx(f.c, f.r)] && s.terr[idx(f.c + 1, f.r)] && s.terr[idx(f.c, f.r + 1)] && s.terr[idx(f.c + 1, f.r + 1)]); });
     s.cannons.forEach(function (k) { k.live = !!s.terr[idx(k.c, k.r)]; });
-    s.area = n; s.breached = [false, false, false];
+    s.area = n; s.breached = s.forts.map(function () { return false; });
     return n;
   }
   // which forts would be closed in right now (no state change): used to report a breach the moment a wall falls
@@ -104,7 +117,7 @@
 
   function startBattle(s) {
     s.phase = 'battle'; s.left = T.battle;
-    var want = Math.min(7, 2 + s.round), hp = 2 + Math.floor((s.round - 1) / 3);
+    var xtra = Math.round((WF - 1) * 3), want = Math.min(7 + xtra, 2 + s.round + Math.round((WF - 1) * 2)), hp = 2 + Math.floor((s.round - 1) / 3);
     var kk = 0;
     while (s.ships.length < want) {
       // new boats wait off-screen in a queue; at most MAXLANE are on the river at once (one per lane), see lanes()
@@ -117,10 +130,10 @@
     s.rafts = []; s.raiders = [];
     if (s.round >= RAFT.from) {
       // landing spots are chosen now and shown for the whole approach (fair warning); they aim near your walls
-      var n = Math.min(3, 1 + Math.floor((s.round - RAFT.from) / 2)), home = s.forts[s.home] || s.forts[0], used = {};
+      var n = Math.min(3 + Math.round((WF - 1) * 2), 1 + Math.floor((s.round - RAFT.from) / 2) + Math.round((WF - 1) * 1.5)), home = s.forts[s.home] || s.forts[0], used = {};
       for (var k = 0; k < n; k++) {
         var lc = 0, tries = 0;
-        do { lc = Math.max(1, Math.min(COLS - 2, Math.round(home.c + 0.5 + (s.R() - 0.5) * 9))); } while (used[lc] && tries++ < 8);
+        do { lc = Math.max(1, Math.min(COLS - 2, Math.round(home.c + 0.5 + (s.R() - 0.5) * 9 * Math.min(2, WF)))); } while (used[lc] && tries++ < 8);
         used[lc] = used[lc - 1] = used[lc + 1] = 1;
         // rafts pole along the bank lane from the nearer edge to the landing spot
         var fromLeft = lc < COLS / 2, spd = RAFT.spd + s.R() * 0.1;
@@ -181,7 +194,7 @@
       q.spd = q.cruise; q.flip = 0;
     });
   }
-  function shipGap(s) { return Math.max(2.0, 4.6 - s.round * 0.3); }
+  function shipGap(s) { return Math.max(2.0, 4.6 - s.round * 0.3) / Math.sqrt(WF); }
 
   // player taps a target (cell coordinates, fractional)
   function fire(s, tx, ty, ev) {
@@ -369,7 +382,7 @@
   // any spot where the current piece fits (used by the demo / scripted player)
   function fitsAnywhere(s, cells) { for (var r = WATER; r < ROWS; r++) for (var c = 0; c < COLS; c++) if (canPlace(s, cells, c, r)) return true; return false; }
 
-  return { COLS: COLS, ROWS: ROWS, WATER: WATER, T: T, PIECES: PIECES, newGame: newGame, territory: territory, fortsAlive: fortsAlive, pickHome: pickHome,
+  return { get COLS() { return COLS; }, get ROWS() { return ROWS; }, get FORTS() { return FORTS; }, setBoard: setBoard, WATER: WATER, T: T, PIECES: PIECES, newGame: newGame, territory: territory, fortsAlive: fortsAlive, pickHome: pickHome,
     canCannon: canCannon, placeCannon: placeCannon, fire: fire, step: step, canPlace: canPlace, placePiece: placePiece, rotatePiece: rotatePiece, rotate: rotate, idx: idx, startBattle: startBattle,
     RAFT: RAFT, LANES: LANES, MAXLANE: MAXLANE, sail: sail, lanes: lanes, lead: lead, enclosedForts: enclosedForts, nearestWall: nearestWall, fitsAnywhere: fitsAnywhere, freeSpots: freeSpots };
 });

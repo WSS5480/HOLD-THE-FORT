@@ -148,5 +148,37 @@ F.newGame(1).forts.forEach((f, i) => { const g = F.newGame(1); F.pickHome(g, i);
   ok(rf.y === F.RAFT.lane && (rf.x < 0 || rf.x > F.COLS) && Math.abs(t.x - (rf.c + 0.5)) < 1e-9, 'raft comes along the bank lane from off-screen to its marked spot'); }
 { const g = F.newGame(3); F.pickHome(g, 0); g.left = 0; F.step(g, 0.1); g.ships[0].sink = 1.0; g.left = 0; g.shots = []; F.step(g, 0.1);
   for (let i = 0; i < 20; i++) F.step(g, 0.1); ok(g.phase === 'repair' && g.ships.every(q => q.sink <= 0), 'a wreck sunk at the end of a battle is cleared during rebuild'); }
+
+// ---- wide (desktop) boards: Steve, Dec 7 2026: "computer version ... this should expand"
+for (const [W, H] of [[30, 14], [24, 16], [34, 13]]) {
+  const g = F.newGame(5, { cols: W, rows: H });
+  ok(F.COLS === W && F.ROWS === H && g.cols === W && g.rows === H && g.walls.length === W * H, `board ${W}x${H} is set`);
+  ok(g.forts.length >= 3 && g.forts.length <= 5, `${W}x${H}: 3-5 fort sites (${g.forts.length})`);
+  ok(Math.max(...g.forts.map(f => f.c)) - Math.min(...g.forts.map(f => f.c)) >= W * 0.6, `${W}x${H}: sites spread across the land`);
+  // every site's starting ring fits inside the land and touches no other site
+  let fine = true;
+  g.forts.forEach((f, i) => { const t = F.newGame(5, { cols: W, rows: H }); F.pickHome(t, i);
+    if (t.area !== 16 || !t.forts[i].alive) fine = false;
+    t.forts.forEach((o, j) => { if (j !== i && (o.alive || t.walls[F.idx(o.c, o.r)])) fine = false; });
+    for (let c = 0; c < W; c++) for (let r = 0; r < F.WATER; r++) if (t.walls[F.idx(c, r)]) fine = false; });
+  ok(fine, `${W}x${H}: every site's ring closes 4x4 on land without touching another site`);
+  // territory: the board edge and river leak; a ring at the far right edge region still works
+  const t = F.newGame(5, { cols: W, rows: H }); F.pickHome(t, t.forts.length - 1);
+  ok(t.area === 16 && t.breached.length === t.forts.length, `${W}x${H}: far-right site encloses, breached sized to the sites`);
+  // placement bounds use the wide board
+  t.phase = 'repair'; t.piece = [[0, 0]]; t.next = [[0, 0]];
+  ok(F.canPlace(t, [[0, 0]], W - 1, H - 1) && !F.canPlace(t, [[0, 0]], W, H - 1) && !F.canPlace(t, [[0, 0]], W - 1, F.WATER - 1), `${W}x${H}: pieces fit to the last column/row, not past it or on the river`);
+  // boats cross the full width and turn at the real ends; more boats per battle than on the phone board
+  const b = F.newGame(6, { cols: W, rows: H }); F.pickHome(b, 0); b.round = 6; b.left = 0; F.step(b, 0.1);
+  ok(b.ships.length > 7, `${W}x${H}: more boats on a wide board (${b.ships.length})`);
+  let maxX = -99, minX = 99, turned = 0; const seen = {};
+  for (let i = 0; i < 1200; i++) { F.step(b, 0.05); b.left = 5; b.ships.forEach(q => { if (q.queued || q.sink > 0) return; if (q.x > 0 && q.x < W) { maxX = Math.max(maxX, q.x); minX = Math.min(minX, q.x); } if (seen[q.id] !== undefined && seen[q.id] !== q.dir) turned++; seen[q.id] = q.dir; }); }
+  ok(maxX > W - 4 && minX < 4 && turned > 0, `${W}x${H}: boats reach both ends (${minX.toFixed(1)}..${maxX.toFixed(1)}) and turn about (${turned})`);
+  // rafts land across the wide bank
+  const r = F.newGame(7, { cols: W, rows: H }); F.pickHome(r, r.forts.length - 1); r.round = 9; r.left = 0; F.step(r, 0.1);
+  ok(r.rafts.length >= 3 && r.rafts.every(q => q.c >= 1 && q.c <= W - 2), `${W}x${H}: rafts land on the wide bank (${r.rafts.map(q => q.c).join(',')})`);
+}
+// back to the phone board: exactly the old game
+{ F.setBoard(14, 20); const g = F.newGame(3); ok(F.COLS === 14 && F.ROWS === 20 && g.forts.length === 3 && g.forts[0].c === 3 && g.forts[0].r === 8, 'phone board is unchanged after a wide game'); }
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
