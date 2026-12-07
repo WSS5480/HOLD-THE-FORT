@@ -1,6 +1,6 @@
 // node build.js -> dist/ (index.html + Phaser + scripts + art + sounds). No npm, no network: Phaser is vendored in src/vendor.
 // Art is a data swap: each key below uses art/new/<file> when it exists (the painted Scenario set) and the fallback otherwise.
-// Sheets (boat1/boat2/raft, 4x3 grids) carry <name>.json next to them (hull centre, length, stack, guns, stern, frame swaps); see VESSEL in src/world.js.
+// Sheets (boat1/boat2/raft, 4x3 grids) carry <name>.json next to them (waterline, bow/stern x, stacks, guns, wheel); see VESSEL in src/world.js.
 const fs = require('fs'), path = require('path');
 const out = 'dist';
 fs.rmSync(out, { recursive: true, force: true });
@@ -14,10 +14,10 @@ const ART = {
   fort3: ['art/new/fort3.webp', 'art/tower.webp'],
   fort_ruin: ['art/new/fort_ruin.webp', null],
   crater: ['art/new/crater.webp', null],
-  // true top-down vessel sheets (bow up; rows: under way / firing / destruction), rotated to the heading in the game
-  boat1: ['art/top/boat1.webp', 'art/boat.webp'],
-  boat2: ['art/top/boat2.webp', 'art/boat.webp'],
-  raft: ['art/top/raft.webp', null]
+  // side-profile vessel sheets (bow right; 4x3 of 320x240; rows: under way / firing / destruction), drawn upright
+  boat1: ['art/side/boat1.webp', 'art/boat.webp'],
+  boat2: ['art/side/boat2.webp', 'art/boat.webp'],
+  raft: ['art/side/raft.webp', null]
 };
 const art = {}, painted = [], sheets = {};
 for (const k of Object.keys(ART)) {

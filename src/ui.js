@@ -273,7 +273,7 @@
   // battle: aim at a point, or lead a boat/raft/raider near it
   W.targetNear = function (x, y) {
     var s = this.s, c = this.toCell(x, y), best = null, bd = 1.5;
-    s.ships.forEach(function (q) { if (q.sink > 0) return; var d = Math.hypot((q.x - c.x) * 0.8, q.y - c.y); if (d < bd) { bd = d; best = q; } });
+    s.ships.forEach(function (q) { if (q.sink > 0 || q.queued) return; var d = Math.hypot((q.x - c.x) * 0.6, q.y - 0.6 - c.y); if (d < bd) { bd = d; best = q; } }); // the hull stands above its waterline point
     s.rafts.forEach(function (q) { if (q.sink > 0 || q.delay > 0) return; var d = Math.hypot(q.x - c.x, q.y - c.y); if (d < bd) { bd = d; best = q; } });
     s.raiders.forEach(function (q) { var d = Math.hypot(q.x - c.x, q.y - c.y); if (d < bd) { bd = d; best = q; } });
     return best;
@@ -536,7 +536,10 @@
     g.fillStyle(0x8a6238, 1); g.fillRoundedRect(-w / 2, -h / 2 + h * 0.42, w, h * 0.58, { tl: 0, tr: 0, bl: 8, br: 8 });
     var k = this.add.sprite(0, h / 2 - cell * 0.6, this.SH.cannon.key, 0).setOrigin(an[0] / 192, an[1] / 192).setScale(cell * 1.6 / j.height); st.add(k);
     var m = this.SH.boat1, boat;
-    if (m) { boat = this.add.sprite(-w / 2 - cell, -h / 2 + h * 0.2, m.key, 0).setRotation(PI / 2); var jj = m.j || {}, cc = jj.center || [96, 96]; boat.setOrigin(cc[0] / m.fw, cc[1] / m.fh).setScale(cell * 2.4 / (jj.len || 160)); } // top-down, bow first
+    if (m) { // side profile, sitting in the water: cropped at its waterline, bow right
+      var jj = m.j || {}, wl = m.bb[0][3] - (jj.wl || 0), lenPx = (jj.bow || m.fw) - (jj.stern || 0);
+      boat = this.add.sprite(-w / 2 - cell * 2, -h / 2 + h * 0.36, m.key, 0).setOrigin(((jj.bow || m.fw) + (jj.stern || 0)) / 2 / m.fw, wl / m.fh).setScale(cell * 3.2 / lenPx).setCrop(0, 0, m.fw, wl);
+    }
     else { boat = this.add.image(-w / 2 - cell, -h / 2 + h * 0.2, 'a_boat1'); boat.setScale(cell * 2.6 / boat.frame.width); }
     st.add(boat);
     var mask = this.add.graphics().setVisible(false); mask.fillRect(st.x - w / 2, st.y - h / 2, w, h); // keep the boat inside the demo frame
@@ -545,7 +548,7 @@
     var cr = this.add.image(0, 0, 'cross').setDisplaySize(cell * 1.4, cell * 1.4).setAlpha(0); st.add(cr);
     var ball = this.add.image(0, 0, 'ball').setDisplaySize(cell * 0.4, cell * 0.4).setVisible(false); st.add(ball);
     timers.push(this.time.delayedCall(1500, function () {
-      var bx = boat.x + cell * 1.5, by = boat.y; cr.setPosition(bx, by).setAlpha(1).setScale(cr.scale * 1.3); sc.tweens.add({ targets: cr, scale: cr.scale / 1.3, duration: 200 });
+      var bx = boat.x + cell * 1.6, by = boat.y - cell * 0.4; cr.setPosition(bx, by).setAlpha(1).setScale(cr.scale * 1.3); sc.tweens.add({ targets: cr, scale: cr.scale / 1.3, duration: 200 });
       k.setFrame(6); SFX.play('cannon'); sc.time.delayedCall(120, function () { k.setFrame(0); });
       var mf = sc.add.image(k.x, k.y - cell * 1.4, 'glow').setBlendMode(Phaser.BlendModes.ADD).setTint(0xffb050).setDisplaySize(cell * 1.6, cell * 1.6); st.add(mf); sc.tweens.add({ targets: mf, alpha: 0, duration: 200 });
       ball.setVisible(true).setPosition(k.x, k.y - cell * 1.4);
@@ -553,7 +556,7 @@
         ball.setVisible(false); SFX.play('boom', 1.4);
         var fb = sc.add.image(bx - cell * 0.4, by, 'fireball').setDisplaySize(cell * 0.6, cell * 0.6); st.add(fb); sc.tweens.add({ targets: fb, displayWidth: cell * 2.6, displayHeight: cell * 2.4, alpha: 0, duration: 600 });
         var fl = sc.add.image(bx - cell * 0.4, by, 'glow').setBlendMode(Phaser.BlendModes.ADD).setDisplaySize(cell * 3, cell * 3); st.add(fl); sc.tweens.add({ targets: fl, alpha: 0, duration: 300 });
-        sc.tweens.killTweensOf(boat); sc.tweens.add({ targets: boat, alpha: 0, y: boat.y + cell * 0.4, angle: boat.angle + 20, duration: 1200 });
+        sc.tweens.killTweensOf(boat); sc.tweens.add({ targets: boat, alpha: 0, y: boat.y + cell * 0.9, angle: boat.angle + 6, duration: 1600, ease: 'Sine.easeIn' }); // settles and slides under
         var t = sc.txt(bx - cell * 0.4, by - cell, '+100', 20, { font: WEST, color: '#ffd24a', st: 4 }); st.add(t); sc.tweens.add({ targets: t, y: t.y - 24, alpha: 0, delay: 500, duration: 700 });
         cr.setAlpha(0);
       } });

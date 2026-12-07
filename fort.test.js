@@ -108,7 +108,7 @@ ok(g.over, 'an unattended game ends');
   const k = F.newGame(4); F.pickHome(k, 0); k.round = 7; k.left = 0; F.step(k, 0.1); ok(k.rafts.length === 3, 'three rafts by round 7');
   // a raft can be sunk on the water
   const m = F.newGame(4); F.pickHome(m, 0); F.placeCannon(m, 2, 7); m.round = 3; m.left = 0; F.step(m, 0.1); m.ships = []; m.left = 50;
-  const rf = m.rafts[0]; rf.delay = 0; rf.y = 2; rf.vy = 0; m.cannons.forEach(q => q.cd = 0); F.fire(m, rf.x, rf.y); const e5 = []; for (let i = 0; i < 30; i++) F.step(m, 0.1, e5);
+  const rf = m.rafts[0]; rf.delay = 0; rf.y = 2; rf.vy = 0; rf.x = 5; rf.tx = 99; rf.spd = 0.001; m.cannons.forEach(q => q.cd = 0); F.fire(m, rf.x, rf.y); const e5 = []; for (let i = 0; i < 30; i++) F.step(m, 0.1, e5);
   ok(e5.some(e => e.e === 'raftsunk'), 'a raft can be sunk before it lands');
 }
 // ---- per-round breakdown rows add up to the score ----
@@ -126,16 +126,26 @@ ok(g.over, 'an unattended game ends');
   ok(g.left > 10 && !ev.some(e => e.e === 'clear'), 'not while a raft is still to come'); }
 // ---- every home ring stays inside the map with a free column outside it ----
 F.newGame(1).forts.forEach((f, i) => { const g = F.newGame(1); F.pickHome(g, i); let minC = 99, maxC = -1; for (let k = 0; k < F.COLS * F.ROWS; k++) if (g.walls[k]) { minC = Math.min(minC, k % F.COLS); maxC = Math.max(maxC, k % F.COLS); } ok(minC >= 1 && maxC <= F.COLS - 2 && g.area === 16, 'ring ' + i + ' clear of the edges: ' + minC + '..' + maxC); });
-// ---- boats sail: heading turns smoothly (no instant reversal), stay in the river, keep patrolling ----
+// ---- side-view boats: level lanes, eased speed, full stop before turning about, stay on screen ----
 {
-  const sp = { x: 9, y: 1.2, vx: 0.8 }; let maxDa = 0, prevA = null, minY = 9, maxY = -9, minX = 99, maxX = -99, rev = 0, prevCos = 1;
-  for (let i = 0; i < 3600; i++) { F.sail(sp, 1 / 60); if (prevA !== null) maxDa = Math.max(maxDa, Math.abs(Math.atan2(Math.sin(sp.ang - prevA), Math.cos(sp.ang - prevA)))); prevA = sp.ang; minY = Math.min(minY, sp.y); maxY = Math.max(maxY, sp.y); minX = Math.min(minX, sp.x); maxX = Math.max(maxX, sp.x); const c = Math.cos(sp.ang); if (Math.sign(c) !== Math.sign(prevCos) && Math.abs(c) > 0.99) rev++; if (Math.abs(c) > 0.99) prevCos = c; }
-  ok(maxDa < 0.05, 'heading never snaps (max turn per frame ' + maxDa.toFixed(3) + ' rad)');
-  ok(minY >= 0.45 && maxY <= F.WATER - 0.5, 'stays on the river: y ' + minY.toFixed(2) + '..' + maxY.toFixed(2));
-  ok(minX > 0.3 && maxX < F.COLS - 0.3 && rev >= 2, 'patrols bank to bank and turns around: x ' + minX.toFixed(2) + '..' + maxX.toFixed(2) + ', ' + rev + ' turns');
-  const sp2 = { x: 5, y: 2, vx: 0.8 }; F.sail(sp2, 0.1); const s0 = sp2.spd; let slow = 1e9; for (let i = 0; i < 600; i++) { F.sail(sp2, 1 / 60); slow = Math.min(slow, sp2.spd); }
-  ok(slow < s0 * 0.8 && slow > s0 * 0.5, 'eases off into the turn: ' + slow.toFixed(2) + ' of ' + s0.toFixed(2));
+  const sp = { x: 5, y: 2.35, vx: 0.8, type: 'boat1' }; let ys = new Set(), minX = 99, maxX = -99, turns = 0, maxDv = 0, prevV = null, stopBeforeFlip = true;
+  for (let i = 0; i < 60 * 60; i++) { const v0 = sp.vx; F.sail(sp, 1 / 60); ys.add(sp.y); minX = Math.min(minX, sp.x); maxX = Math.max(maxX, sp.x);
+    if (prevV !== null) maxDv = Math.max(maxDv, Math.abs(sp.vx - prevV)); if (sp.flip > 0 && Math.abs(v0) > 0.02) stopBeforeFlip = false; if (prevV !== null && Math.sign(sp.vx) !== Math.sign(prevV) && sp.vx !== 0 && prevV !== 0) turns++; if (sp.flip > 0 && sp.flip > 0.59) turns++; prevV = sp.vx; }
+  ok(ys.size === 1, 'boat never moves up or down: ' + [...ys].join(','));
+  ok(maxDv <= 0.42 / 60 + 1e-9, 'speed changes are eased (max ' + (maxDv * 60).toFixed(2) + ' cells/s per s)');
+  ok(stopBeforeFlip && turns >= 2, 'comes to a full stop before each turn-about (' + turns + ' turns)');
+  ok(minX >= 1.9 && maxX <= F.COLS - 1.9, 'hull stays on screen: ' + minX.toFixed(2) + '..' + maxX.toFixed(2));
 }
+{ const g = F.newGame(4); F.pickHome(g, 0); g.round = 6; g.left = 0; F.step(g, 0.1);
+  const on = () => g.ships.filter(q => !q.queued && q.sink <= 0);
+  ok(g.ships.length === 7 && on().length === F.MAXLANE, 'seven boats but only ' + F.MAXLANE + ' on the river at once: ' + on().length);
+  ok(new Set(on().map(q => q.y)).size === on().length, 'one boat per lane');
+  on()[0].sink = 0.05; for (let i = 0; i < 5; i++) F.step(g, 0.1);
+  ok(on().length === F.MAXLANE && g.ships.filter(q => q.queued).length === 3, 'a queued boat comes in when one sinks');
+  const fresh = on().find(q => q.x < 0 || q.x > F.COLS); ok(!!fresh, 'it enters from off-screen');
+}
+{ const g = F.newGame(4); F.pickHome(g, 0); g.round = 3; g.left = 0; const ev = []; F.step(g, 0.1, ev); const rf = g.rafts[0], t = ev.find(e => e.e === 'raft');
+  ok(rf.y === F.RAFT.lane && (rf.x < 0 || rf.x > F.COLS) && Math.abs(t.x - (rf.c + 0.5)) < 1e-9, 'raft comes along the bank lane from off-screen to its marked spot'); }
 { const g = F.newGame(3); F.pickHome(g, 0); g.left = 0; F.step(g, 0.1); g.ships[0].sink = 1.0; g.left = 0; g.shots = []; F.step(g, 0.1);
   for (let i = 0; i < 20; i++) F.step(g, 0.1); ok(g.phase === 'repair' && g.ships.every(q => q.sink <= 0), 'a wreck sunk at the end of a battle is cleared during rebuild'); }
 console.log(pass + ' passed, ' + fail + ' failed');

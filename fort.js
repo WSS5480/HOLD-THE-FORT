@@ -9,7 +9,7 @@
   var FORTS = [{ c: 3, r: 8 }, { c: 9, r: 7 }, { c: 6, r: 15 }]; // rings stay one column clear of the map edges
   var T = { cannons: 12, battle: 18, repair: 24 };
   // landing rafts (from round 3): drift down the river to a telegraphed spot on the bank and land raiders who knock out wall blocks
-  var RAFT = { from: 3, vy: 0.42, crew: 2, walk: 0.9, dig: 3.0, reach: 0.8, pts: 50, raiderPts: 25 };
+  var RAFT = { from: 3, vy: 0.42, spd: 0.85, lane: WATER - 0.12, crew: 2, walk: 0.9, dig: 3.0, reach: 0.8, pts: 50, raiderPts: 25 };
   // pieces as lists of [dc, dr]
   var PIECES = [
     [[0, 0]], [[0, 0], [1, 0]], [[0, 0], [1, 0], [2, 0]], [[0, 0], [1, 0], [0, 1]],
@@ -107,10 +107,13 @@
     var want = Math.min(7, 2 + s.round), hp = 2 + Math.floor((s.round - 1) / 3);
     var kk = 0;
     while (s.ships.length < want) {
-      // staggered entries in separate lanes, so boats arrive one after another instead of in a clump
-      var left = s.R() < 0.5, lane = 0.75 + ((kk * 0.618 + s.R() * 0.15) % 1) * 2.3; kk++;
-      s.ships.push({ id: s.nid++, x: left ? -1.0 - kk * 1.6 - s.R() * 1.2 : COLS + 1.0 + kk * 1.6 + s.R() * 1.2, y: lane, vx: (left ? 1 : -1) * (0.55 + ((kk * 0.37) % 1) * 0.45 + s.R() * 0.08 + s.round * 0.03), /* distinct speeds: no boats steaming in lock-step */ hp: hp, max: hp, cd: 2 + s.R() * 3, sink: 0, type: hp >= 3 ? 'boat2' : 'boat1' });
+      // new boats wait off-screen in a queue; at most MAXLANE are on the river at once (one per lane), see lanes()
+      var left = s.R() < 0.5; kk++;
+      s.ships.push({ id: s.nid++, x: left ? -9 : COLS + 9, y: LANES[0], vx: 0, lane: -1, queued: true, enterLeft: left,
+        cruise: 0.5 + ((kk * 0.37) % 1) * 0.35 + s.R() * 0.06 + s.round * 0.025, /* distinct speeds: no boats in lock-step */
+        hp: hp, max: hp, cd: 2 + s.R() * 3, sink: 0, type: hp >= 3 ? 'boat2' : 'boat1' });
     }
+    lanes(s, true);
     s.rafts = []; s.raiders = [];
     if (s.round >= RAFT.from) {
       // landing spots are chosen now and shown for the whole approach (fair warning); they aim near your walls
@@ -119,13 +122,15 @@
         var lc = 0, tries = 0;
         do { lc = Math.max(1, Math.min(COLS - 2, Math.round(home.c + 0.5 + (s.R() - 0.5) * 9))); } while (used[lc] && tries++ < 8);
         used[lc] = used[lc - 1] = used[lc + 1] = 1;
-        s.rafts.push({ id: s.nid++, c: lc, x: lc + 0.5, y: -0.9, vy: RAFT.vy + s.R() * 0.08, delay: 1.5 + k * 3 + s.R() * 2, hp: 1, sink: 0 });
+        // rafts pole along the bank lane from the nearer edge to the landing spot
+        var fromLeft = lc < COLS / 2, spd = RAFT.spd + s.R() * 0.1;
+        s.rafts.push({ id: s.nid++, c: lc, x: fromLeft ? -1.3 : COLS + 1.3, y: RAFT.lane, tx: lc + 0.5, vx: 0, vy: 0, spd: spd, dir: fromLeft ? 1 : -1, delay: 1.5 + k * 3 + s.R() * 2, hp: 1, sink: 0 });
       }
     }
   }
   function startBattleEv(s, ev) {
     startBattle(s); ev.push({ e: 'phase', p: 'battle' });
-    s.rafts.forEach(function (rf) { ev.push({ e: 'raft', id: rf.id, c: rf.c, x: rf.x, y: WATER, at: rf.delay + (WATER - 0.35 - rf.y) / rf.vy }); });
+    s.rafts.forEach(function (rf) { ev.push({ e: 'raft', id: rf.id, c: rf.c, x: rf.tx, y: WATER, from: rf.x, at: rf.delay + Math.abs(rf.tx - rf.x) / rf.spd }); });
   }
   // where to aim to hit a moving target: nearest loaded cannon (as fire() picks it) and the point the target will be at
   // when the shell lands (ships bounce off the banks, rafts drift down). Pure, no state change.
@@ -141,40 +146,40 @@
     }
     return { x: px, y: py, cannon: k.id };
   }
-  // boats steer like boats: heading + speed, long passes along the river, a wide U-turn (radius TURN_R) before each bank
-  // edge toward the middle of the river, easing off the throttle into the turn and back up out of it. vx/vy are kept
-  // current for lead() and the renderer. A ship with no heading yet takes it from vx (tests and old saves).
-  var TURN_R = 0.75, MIDY = 1.85;
+  // Side-view boats: they steam left/right along a fixed lane, never up or down. Speed eases up and down (ACC). Near the
+  // end of the river a boat brakes to a stop with its hull fully on screen, turns about (FLIP seconds, sp.flip counts down;
+  // the renderer squashes the hull through edge-on), then accelerates the other way. vx/vy are kept current for lead().
+  var LANES = [1.3, 2.4, 3.5], MAXLANE = 3, ACC = 0.42, FLIP = 0.6, HALF = { boat1: 1.9, boat2: 2.5 };
   function sail(sp, dt, all) {
-    if (sp.ang === undefined) { sp.ang = (sp.vx || 0) >= 0 ? 0 : Math.PI; sp.spd = Math.abs(sp.vx || 0); sp.cruise = sp.spd; sp.turn = 0; sp.turned = 0; }
-    var cs = Math.cos(sp.ang), want = sp.cruise;
-    if (!sp.turn) {
-      var right = cs > 0, edge = right ? COLS - 1.2 - TURN_R * 0.5 : 1.2 + TURN_R * 0.5, dist = right ? edge - sp.x : sp.x - edge;
-      if (dist <= 0 && sp.x > -0.5 && sp.x < COLS + 0.5) {
-        var dy = sp.y < MIDY ? 1 : -1, lo = 0.45, hi = WATER - 0.5;
-        // don't swing across a neighbour: if a boat is close on the side we'd turn toward, turn the other way when it fits
-        if (all && all.some(function (o) { return o !== sp && o.sink <= 0 && Math.abs(o.x - sp.x) < 3 && (o.y - sp.y) * dy > 0 && Math.abs(o.y - sp.y) < 2.2; })) {
-          var y2 = sp.y - dy * 2 * TURN_R; if (y2 >= lo && y2 <= hi) dy = -dy;
-        }
-        sp.turn = right ? dy : -dy; sp.turned = 0;
-      }
-      else if (dist < 1.5 && dist > 0) want = sp.cruise * (0.65 + 0.35 * dist / 1.5); // ease off before the turn
+    if (sp.dir === undefined) { sp.dir = (sp.vx || 0) >= 0 ? 1 : -1; sp.spd = Math.abs(sp.vx || 0); if (!sp.cruise) sp.cruise = sp.spd || 0.6; sp.flip = 0; }
+    if (sp.queued) { sp.vx = 0; sp.vy = 0; return; }
+    if (sp.flip > 0) { sp.flip -= dt; sp.spd = 0; if (sp.flip <= 0) { sp.flip = 0; sp.dir = -sp.dir; } }
+    else {
+      var half = HALF[sp.type] || 1.9, end = sp.dir > 0 ? COLS - half - 0.15 : half + 0.15, dist = (end - sp.x) * sp.dir;
+      var want = sp.cruise, brake = sp.spd * sp.spd / (2 * ACC);
+      var onScreen = sp.dir > 0 ? sp.x > half - 0.5 : sp.x < COLS - half + 0.5; // still entering: don't turn yet
+      if (onScreen && dist <= brake + 0.02) want = 0;
+      // keep station behind a boat ahead in the same lane
+      if (all) all.forEach(function (o) { if (o === sp || o.sink > 0 || o.queued || Math.abs(o.y - sp.y) > 0.3) return; var ahead = (o.x - sp.x) * sp.dir; if (ahead > 0 && ahead < 5.5) want = Math.min(want, ahead < 4.5 ? 0 : o.spd || 0); });
+      var d = want - sp.spd; sp.spd += Math.max(-ACC * dt, Math.min(ACC * dt, d));
+      if (sp.spd <= 1e-6 && want === 0 && onScreen && dist < 0.6) { sp.spd = 0; sp.flip = FLIP; }
     }
-    // keep station: ease off behind a boat ahead in the same lane instead of running into it
-    if (all) all.forEach(function (o) {
-      if (o === sp || o.sink > 0 || o.spd === undefined) return;
-      var ahead = (o.x - sp.x) * cs, side = Math.abs(o.y - sp.y);
-      if (ahead > 0 && ahead < 3.6 && side < 0.9) want = Math.min(want, o.spd * (ahead < 2.6 ? 0.7 : 0.95));
+    sp.vx = sp.dir * sp.spd; sp.vy = 0; sp.ang = sp.dir > 0 ? 0 : Math.PI;
+    sp.x += sp.vx * dt;
+  }
+  // lane manager: queued boats enter when a lane is free, from their side, already at cruising speed
+  function lanes(s, start) {
+    var used = {}, active = 0;
+    s.ships.forEach(function (q) { if (!q.queued && q.sink <= 0 && q.lane >= 0) { used[q.lane] = 1; active++; } });
+    s.ships.forEach(function (q, i) {
+      if (!q.queued || active >= MAXLANE) return;
+      var L = -1; for (var k = 0; k < LANES.length; k++) if (!used[k]) { L = k; break; }
+      if (L < 0) return;
+      used[L] = 1; active++;
+      var half = HALF[q.type] || 1.9, stagger = start ? active * 2.2 : 0;
+      q.queued = false; q.lane = L; q.y = LANES[L]; q.dir = q.enterLeft ? 1 : -1; q.x = q.enterLeft ? -half - 0.6 - stagger : COLS + half + 0.6 + stagger;
+      q.spd = q.cruise; q.flip = 0;
     });
-    if (sp.turn) {
-      want = Math.min(want, sp.cruise * 0.65);
-      var da = Math.min(Math.PI - sp.turned, (sp.spd / TURN_R) * dt);
-      sp.ang += sp.turn * da; sp.turned += da;
-      if (sp.turned >= Math.PI - 1e-6) { sp.ang = Math.cos(sp.ang) > 0 ? 0 : Math.PI; sp.turn = 0; }
-    }
-    sp.spd += (want - sp.spd) * Math.min(1, dt * 1.2);
-    sp.vx = Math.cos(sp.ang) * sp.spd; sp.vy = Math.sin(sp.ang) * sp.spd;
-    sp.x += sp.vx * dt; sp.y = Math.max(0.45, Math.min(WATER - 0.5, sp.y + sp.vy * dt));
   }
   function shipGap(s) { return Math.max(2.0, 4.6 - s.round * 0.3); }
 
@@ -201,12 +206,14 @@
     if (s.phase !== 'battle' && !s.shots.length) {
       for (var w = s.ships.length - 1; w >= 0; w--) { var q0 = s.ships[w]; if (q0.sink > 0) { q0.sink -= dt; if (q0.sink <= 0) s.ships.splice(w, 1); } else sail(q0, dt, s.ships); }
     }
+    lanes(s, false);
     if (s.phase === 'battle' || s.shots.length) {
       s.cannons.forEach(function (k) { k.cd = Math.max(0, k.cd - dt); });
       for (i = s.ships.length - 1; i >= 0; i--) {
         var sp = s.ships[i];
         if (sp.sink > 0) { sp.sink -= dt; if (sp.sink <= 0) s.ships.splice(i, 1); continue; }
         sail(sp, dt, s.ships);
+        if (sp.queued) continue;
         if (s.phase !== 'battle') continue;
         sp.cd -= dt;
         if (sp.cd <= 0 && sp.x > 0.5 && sp.x < COLS - 0.5) {
@@ -236,7 +243,7 @@
         if (sh.mine) {
           var hit = false;
           s.ships.forEach(function (q) {
-            if (q.sink > 0 || Math.abs(q.x - sh.x) > 1.25 || Math.abs(q.y - sh.y) > 0.75) return;
+            if (q.sink > 0 || q.queued || Math.abs(q.x - sh.x) > (HALF[q.type] || 1.25) * 0.8 || sh.y < q.y - 1.25 || sh.y > q.y + 0.55) return; // hull stands above its waterline point
             hit = true; q.hp--;
             ev.push({ e: 'shiphit', id: q.id, hp: q.hp, x: q.x, y: q.y });
             if (q.hp <= 0) { q.sink = 1.2; s.sunk++; s.score += 100; s.stats.boats++; s.stats.boatPts += 100; s.rs.boats++; s.rs.pts += 100; ev.push({ e: 'sunk', id: q.id, x: q.x, y: q.y, type: q.type, pts: 100, last: !s.ships.some(function (o) { return o.sink <= 0; }) && !s.rafts.some(function (o) { return o.sink <= 0 && o.delay <= 0; }) && !s.raiders.length }); }
@@ -300,8 +307,9 @@
       var rf = s.rafts[i];
       if (rf.sink > 0) { rf.sink -= dt; if (rf.sink <= 0) s.rafts.splice(i, 1); continue; }
       if (rf.delay > 0) { rf.delay -= dt; if (rf.delay <= 0) ev.push({ e: 'raftgo', id: rf.id }); continue; }
-      rf.y += rf.vy * dt;
-      if (rf.y >= WATER - 0.35) {
+      var rem = (rf.tx - rf.x) * rf.dir, sp2 = Math.min(rf.spd, Math.max(0.2, rem * 1.2)); // slows as it noses in
+      rf.vx = rf.dir * sp2; rf.vy = 0; rf.x += rf.vx * Math.min(dt, rem / sp2);
+      if (rem <= 0.02) {
         s.rafts.splice(i, 1);
         var crew = [];
         for (var k = 0; k < RAFT.crew; k++) { var rd = { id: s.nid++, x: rf.x + (k - (RAFT.crew - 1) / 2) * 0.7, y: WATER + 0.3, cd: RAFT.dig, raft: rf.id }; s.raiders.push(rd); crew.push(rd.id); }
@@ -363,5 +371,5 @@
 
   return { COLS: COLS, ROWS: ROWS, WATER: WATER, T: T, PIECES: PIECES, newGame: newGame, territory: territory, fortsAlive: fortsAlive, pickHome: pickHome,
     canCannon: canCannon, placeCannon: placeCannon, fire: fire, step: step, canPlace: canPlace, placePiece: placePiece, rotatePiece: rotatePiece, rotate: rotate, idx: idx, startBattle: startBattle,
-    RAFT: RAFT, TURN_R: TURN_R, sail: sail, lead: lead, enclosedForts: enclosedForts, nearestWall: nearestWall, fitsAnywhere: fitsAnywhere, freeSpots: freeSpots };
+    RAFT: RAFT, LANES: LANES, MAXLANE: MAXLANE, sail: sail, lanes: lanes, lead: lead, enclosedForts: enclosedForts, nearestWall: nearestWall, fitsAnywhere: fitsAnywhere, freeSpots: freeSpots };
 });
