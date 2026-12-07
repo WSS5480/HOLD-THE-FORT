@@ -6,6 +6,8 @@
   var F = window.Fort, SFX = window.SFX, TEX = window.TEX, W = window.FW;
   var Q = Math.min(window.devicePixelRatio || 1, 2);
   var QS = new URLSearchParams(location.search);
+  // big screens: cap the drawn pixels (~2.3 MP) so a computer's GPU keeps a steady 60 fps instead of stuttering
+  (function () { var w = window.innerWidth || 800, h = window.innerHeight || 800; if (w * h * Q * Q > 2.3e6) Q = Math.max(1, Math.min(Q, Math.sqrt(2.3e6 / (w * h)))); })();
   if (QS.has('q')) Q = +QS.get('q');
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function lerp(a, b, t) { return a + (b - a) * t; }

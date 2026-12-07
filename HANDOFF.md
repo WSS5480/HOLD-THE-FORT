@@ -63,3 +63,4 @@ Live (Build 1) at https://rio-showdown.onrender.com/fort — served from the Rio
 - src/main.js `boardFor(VW, VH)`: portrait, narrower than 900 px or shorter than 560 px -> 14x20; else rows = round(avH/56) clamped 13-16, cols = floor(VW*0.935/(cell*1.02)) clamped 14-34. `?board=30x14` forces a size. Resizing outside a game reloads when the board would change; during a game the board stays.
 - Sites past the third reuse the three fort paintings (index % 3). Computer: R / space / right-click rotates the wall piece.
 - Verified: fort.test.js 90/90 (28 new wide-board checks: 30x14, 24x16, 34x13 — sites, rings, bounds, boats reach both ends and turn, rafts, phone board unchanged), build clean, scripted games with no page errors at 1920x1080 (31x16, 4 sites), 1440x900 (24x13), 1366x768 (27x13), 390x844 and 844x390 (14x20).
+- Dec 7 2026 (manager): render resolution capped at ~2.3 MP on big screens (desktop stutter); sw fort-b7.
