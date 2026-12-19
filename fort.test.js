@@ -1,5 +1,6 @@
 // node fort.test.js
 const F = require('./fort.js');
+F.setBoard(14, 20); // these first checks use the old 14x20 board (4-row river); the 14x22 phone board is checked at the end
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL', m); } };
 
@@ -179,6 +180,18 @@ for (const [W, H] of [[30, 14], [24, 16], [34, 13]]) {
   ok(r.rafts.length >= 3 && r.rafts.every(q => q.c >= 1 && q.c <= W - 2), `${W}x${H}: rafts land on the wide bank (${r.rafts.map(q => q.c).join(',')})`);
 }
 // back to the phone board: exactly the old game
-{ F.setBoard(14, 20); const g = F.newGame(3); ok(F.COLS === 14 && F.ROWS === 20 && g.forts.length === 3 && g.forts[0].c === 3 && g.forts[0].r === 8, 'phone board is unchanged after a wide game'); }
+{ F.setBoard(14, 22); const g = F.newGame(3); ok(F.COLS === 14 && F.ROWS === 22 && F.WATER === 6 && g.forts.length === 3 && g.forts[0].c === 3 && g.forts[0].r === 10, 'phone board is unchanged after a wide game'); }
+
+
+// ---- phone board 14x22, 6-row river (Dec 19 2026, Steve: "River too small. Need to be able to pass the repair pieces.")
+{ F.setBoard(14, 22); ok(F.WATER === 6 && F.LANES[2] === 5 && F.RAFT.lane > 5.8, 'phone board: 6-row river, boat lanes spread over it');
+  F.newGame(1).forts.forEach((f, i) => { const g = F.newGame(1); F.pickHome(g, i); let minR = 99; for (let k = 0; k < F.COLS * F.ROWS; k++) if (g.walls[k]) minR = Math.min(minR, Math.floor(k / F.COLS)); ok(g.area === 16 && minR >= F.WATER + 1, 'phone ring ' + i + ' sits on the land, clear of the river (top row ' + minR + ')'); });
+  const g = F.newGame(4); F.pickHome(g, 0); g.round = 4; const ev = [];
+  for (let i = 0; i < 400 && g.phase !== 'repair'; i++) { if (g.phase === 'cannons') { for (let r = F.WATER; r < F.ROWS && g.cannonsLeft > 0; r++) for (let c = 0; c < F.COLS && g.cannonsLeft > 0; c++) F.placeCannon(g, c, r); } F.step(g, 0.1, ev); }
+  ok(g.phase === 'repair' && ev.some(e => e.e === 'raft'), 'phone board: a full round with boats and rafts reaches rebuild');
+  ok(!F.canPlace(g, [[0, 0]], 3, F.WATER - 1) && F.canPlace(g, [[0, 0]], 0, F.ROWS - 1), 'no building on the river, the bottom row is land');
+  const p0 = g.piece, n0 = g.next; ok(F.passPiece(g) && g.piece === n0 && g.next && g.next !== n0 && g.passes === 1, 'PASS: the next piece comes up, a new NEXT is drawn');
+  g.phase = 'battle'; ok(!F.passPiece(g), 'PASS only while rebuilding'); }
+F.setBoard(14, 22);
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

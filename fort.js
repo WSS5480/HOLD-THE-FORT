@@ -5,15 +5,19 @@
   else root.Fort = factory();
 })(this, function () {
   'use strict';
-  var COLS = 14, ROWS = 20, WATER = 4; // rows 0..3 are river. COLS/ROWS are set per page by setBoard (phones keep 14x20)
-  var FORTS14 = [{ c: 3, r: 8 }, { c: 9, r: 7 }, { c: 6, r: 15 }]; // rings stay one column clear of the map edges
+  var COLS = 14, ROWS = 22, WATER = 6; // rows 0..5 are river on the phone board. COLS/ROWS/WATER are set per page by setBoard
+  // Dec 19 2026 (Steve: "River too small"): the phone board is 14x22 with a 6-row river (was 14x20 with 4). Wide boards keep a 4-row river.
+  var FORTS14 = [{ c: 3, r: 10 }, { c: 9, r: 9 }, { c: 6, r: 17 }]; // rings stay one column clear of the map edges
   var FORTS = FORTS14, WF = 1; // WF = board width / 14: wider boards send more boats, rafts and fire
   // Board size for this page. 14x20 is the phone board. Wide boards (desktop) get 3-5 fort sites spread across the land,
   // alternating near the river and further back, each ring 6 cells wide and never touching another.
   function setBoard(cols, rows) {
-    cols = Math.max(14, Math.min(40, cols | 0 || 14)); rows = Math.max(13, Math.min(24, rows | 0 || 20));
+    cols = Math.max(14, Math.min(40, cols | 0 || 14)); rows = Math.max(13, Math.min(24, rows | 0 || 22));
     COLS = cols; ROWS = rows; WF = cols / 14;
-    if (cols === 14 && rows === 20) { FORTS = FORTS14; return; }
+    var phone = cols === 14 && rows === 22; WATER = phone ? 6 : 4; RAFT.lane = WATER - 0.12;
+    var ln = phone ? [1.6, 3.3, 5.0] : [1.3, 2.4, 3.5]; for (var j = 0; j < 3; j++) LANES[j] = ln[j];
+    if (phone) { FORTS = FORTS14; return; }
+    if (cols === 14 && rows === 20) { FORTS = FORTS14.map(function (f) { return { c: f.c, r: f.r - 2 }; }); return; } // the old phone board (tests, older layouts)
     var k = Math.max(3, Math.min(5, Math.floor((cols - 6) / 6))), lo = WATER + 3, hi = ROWS - 5, out = [];
     for (var i = 0; i < k; i++) out.push({ c: Math.round(3 + (cols - 8) * i / (k - 1)), r: (i % 2) ? hi : lo });
     if (k === 3) out[1].r = Math.round((lo + hi) / 2);
@@ -162,7 +166,7 @@
   // Side-view boats: they steam left/right along a fixed lane, never up or down. Speed eases up and down (ACC). Near the
   // end of the river a boat brakes to a stop with its hull fully on screen, turns about (FLIP seconds, sp.flip counts down;
   // the renderer squashes the hull through edge-on), then accelerates the other way. vx/vy are kept current for lead().
-  var LANES = [1.3, 2.4, 3.5], MAXLANE = 3, ACC = 0.42, FLIP = 0.6, HALF = { boat1: 1.9, boat2: 2.5 };
+  var LANES = [1.6, 3.3, 5.0], MAXLANE = 3, ACC = 0.42, FLIP = 0.6, HALF = { boat1: 1.9, boat2: 2.5 };
   function sail(sp, dt, all) {
     if (sp.dir === undefined) { sp.dir = (sp.vx || 0) >= 0 ? 1 : -1; sp.spd = Math.abs(sp.vx || 0); if (!sp.cruise) sp.cruise = sp.spd || 0.6; sp.flip = 0; }
     if (sp.queued) { sp.vx = 0; sp.vy = 0; return; }
@@ -379,10 +383,12 @@
     return true;
   }
   function rotatePiece(s) { if (s.piece) s.piece = rotate(s.piece); }
+  // PASS (Dec 19 2026, Steve: "Need to be able to pass the repair pieces"): drop the piece in hand, the NEXT one comes up
+  function passPiece(s) { if (s.phase !== 'repair' || !s.piece) return false; s.piece = s.next; s.next = newPiece(s); s.passes = (s.passes || 0) + 1; return true; }
   // any spot where the current piece fits (used by the demo / scripted player)
   function fitsAnywhere(s, cells) { for (var r = WATER; r < ROWS; r++) for (var c = 0; c < COLS; c++) if (canPlace(s, cells, c, r)) return true; return false; }
 
-  return { get COLS() { return COLS; }, get ROWS() { return ROWS; }, get FORTS() { return FORTS; }, setBoard: setBoard, WATER: WATER, T: T, PIECES: PIECES, newGame: newGame, territory: territory, fortsAlive: fortsAlive, pickHome: pickHome,
+  return { get COLS() { return COLS; }, get ROWS() { return ROWS; }, get FORTS() { return FORTS; }, setBoard: setBoard, get WATER() { return WATER; }, passPiece: passPiece, T: T, PIECES: PIECES, newGame: newGame, territory: territory, fortsAlive: fortsAlive, pickHome: pickHome,
     canCannon: canCannon, placeCannon: placeCannon, fire: fire, step: step, canPlace: canPlace, placePiece: placePiece, rotatePiece: rotatePiece, rotate: rotate, idx: idx, startBattle: startBattle,
     RAFT: RAFT, LANES: LANES, MAXLANE: MAXLANE, sail: sail, lanes: lanes, lead: lead, enclosedForts: enclosedForts, nearestWall: nearestWall, fitsAnywhere: fitsAnywhere, freeSpots: freeSpots };
 });

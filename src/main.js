@@ -16,7 +16,7 @@
   // tablet in landscape) get more columns and fewer rows, cells ~56 px, so the whole width is play space.
   function boardFor(VW, VH) {
     var f = QS.get('board'); if (f && /^\d+x\d+$/.test(f)) { var m = f.split('x'); return { cols: +m[0], rows: +m[1] }; }
-    if (VW < VH * 1.15 || VW < 900 || VH < 560) return { cols: 14, rows: 20 };
+    if (VW < VH * 1.15 || VW < 900 || VH < 560) return { cols: 14, rows: 22 };
     var TOP = clamp(Math.round(VH * 0.068), 48, 60), BOT = clamp(Math.round(VH * 0.15), 100, 132), avH = VH - TOP - BOT - 6;
     var rows = clamp(Math.round(avH / 56), 13, 16), u = avH / rows, cols = clamp(Math.floor(VW * 0.935 / (u * 1.02)), 14, 34);
     return { cols: cols, rows: rows };

@@ -92,6 +92,8 @@
       var b3 = this.add.image(0, 0, this.wallKey).setOrigin(0.5, 1).setVisible(false); L.top.add(b3); this.floatBlocks.push(b3);
     }
     this.nextX = VW - 46; this.nextLab = this.txt(this.nextX, bh / 2 - 12, 'NEXT', 11, { color: '#d8c0a0', st: 2 }); bot.add(this.nextLab);
+    // PASS (Dec 19 2026, Steve: "Need to be able to pass the repair pieces"): skip the piece in hand, NEXT comes up
+    this.passBtn = this.button(bot, this.nextX, bh - 20, 72, 30, 'PASS', 0x8a5a2a, function () { sc.pass(); }, { size: 14, font: FONT, name: 'pass' });
     this.ghostCan = this.add.sprite(0, 0, this.SH.cannon.key, 0).setVisible(false).setAlpha(0.7); L.top.add(this.ghostCan);
     this.banners = [];
     this.trayK = 1; // tray piece visible (0 while it rides the finger)
@@ -136,7 +138,7 @@
     this.barT.setPosition(VW - 12, y + 3).setText(s.phase === 'pick' || s.phase === 'over' ? '' : Math.ceil(Math.max(0, s.left)) + 's');
     // bottom bar per phase
     var rep = s.phase === 'repair';
-    this.rotBtn.setVisible(rep); this.trayG.setVisible(rep); this.nextLab.setVisible(rep);
+    this.rotBtn.setVisible(rep); this.trayG.setVisible(rep); this.nextLab.setVisible(rep); this.passBtn.setVisible(rep);
     this.icons.forEach(function (ic) { ic.setVisible(false); });
     var hint = '', info = '';
     if (s.phase === 'pick') { hint = 'Tap the fort you will defend'; info = 'PICK YOUR FORT'; }
@@ -264,6 +266,10 @@
     var c = this.toCell(x, y), c0 = clamp(Math.round(c.x - w / 2), 0, F.COLS - w), r0 = clamp(Math.round(c.y - h / 2), F.WATER, F.ROWS - h);
     var far = c.y < F.WATER - 1.2 || c.y > F.ROWS + 1 || c.x < -1 || c.x > F.COLS + 1; // well off the land: no snapping, it goes back
     return { c: c0, r: r0, w: w, h: h, ok: !far && F.canPlace(s, pc, c0, r0) };
+  };
+  W.pass = function () {
+    var s = this.s; if (this.mode !== 'play' || s.phase !== 'repair' || !s.piece) return;
+    F.passPiece(s); SFX.play('rot'); buzz(6);
   };
   W.rotate = function () {
     var s = this.s; if (this.mode !== 'play' || s.phase !== 'repair' || !s.piece) return;

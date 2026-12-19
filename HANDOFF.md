@@ -64,3 +64,11 @@ Live (Build 1) at https://rio-showdown.onrender.com/fort — served from the Rio
 - Sites past the third reuse the three fort paintings (index % 3). Computer: R / space / right-click rotates the wall piece.
 - Verified: fort.test.js 90/90 (28 new wide-board checks: 30x14, 24x16, 34x13 — sites, rings, bounds, boats reach both ends and turn, rafts, phone board unchanged), build clean, scripted games with no page errors at 1920x1080 (31x16, 4 sites), 1440x900 (24x13), 1366x768 (27x13), 390x844 and 844x390 (14x20).
 - Dec 7 2026 (manager): render resolution capped at ~2.3 MP on big screens (desktop stutter); sw fort-b7.
+
+### 2026-12-19 — Wider river + PASS (Steve, phone screenshot: "River too small. Need to be able to pass the repair pieces.")
+- Phone board is now 14x22 with a 6-row river (was 14x20, 4 rows). FORTS14 moved down 2 rows; boat lanes 1.6/3.3/5.0;
+  RAFT.lane follows WATER. F.WATER is a getter now (setBoard sets it). Wide boards keep a 4-row river; setBoard(14,20)
+  still gives the old board (the first fort tests run on it).
+- PASS button under NEXT while rebuilding: F.passPiece(s) drops the piece in hand, NEXT comes up, new NEXT drawn (s.passes counts).
+- Tests 98/98 (new: phone board rings clear of the river, a full round with rafts, no building on the river, PASS).
+- cap.js 390x844 playthrough to game over: no errors.
